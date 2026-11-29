@@ -274,6 +274,11 @@ export function BlockEditorPreview() {
             const m = made.current;
             if (m) setStage({ plan: m.def as unknown as BlockPlan, sent: m.sent });
           },
+          // A normal plan lands in this browser's plans, opened in the real builder.
+          makePlan: (plan) => {
+            const rec = upsertPlan({ id: newPlanId(), athleteId: null, plan, updatedAt: '' });
+            location.href = `${location.pathname}#/plan/${rec.id}`;
+          },
         }}
       />
     );

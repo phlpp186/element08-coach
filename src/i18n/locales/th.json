@@ -800,7 +800,6 @@
   "Pair an athlete first: only connected athletes can get an app block.": "จับคู่นักกีฬาก่อน: เฉพาะนักกีฬาที่เชื่อมต่อแล้วจึงรับบล็อกของแอปได้",
   "Pick an athlete": "เลือกนักกีฬา",
   "Test week starts": "สัปดาห์ทดสอบเริ่ม",
-  "The test week starts on a Monday.": "สัปดาห์ทดสอบเริ่มวันจันทร์",
   "Take it into account": "นำมาพิจารณา",
   "Creating…": "กำลังสร้าง…",
   "Create and send to {name}": "สร้างและส่งให้ {name}",
@@ -1227,5 +1226,9 @@
   "Step when a lift goes up": "เพิ่มทีละเท่าไรเมื่อน้ำหนักขึ้น",
   "Green ↑ auto: the weight goes up by the step after a session at the top of the reps. Grey: her last weight.": "↑ อัตโนมัติสีเขียว: น้ำหนักเพิ่มตามขั้นหลังเซสชันที่ทำครบจำนวนครั้งสูงสุด สีเทา: น้ำหนักครั้งก่อนของเธอ",
   "Starts on": "เริ่มวันที่",
-  "Every session moves by the same number of days, so the days between sessions stay the same.": "ทุกเซสชันเลื่อนไปเท่ากัน ระยะห่างระหว่างเซสชันจึงเหมือนเดิม"
+  "Every session moves by the same number of days, so the days between sessions stay the same.": "ทุกเซสชันเลื่อนไปเท่ากัน ระยะห่างระหว่างเซสชันจึงเหมือนเดิม",
+  "A normal plan can start on any day; an app block starts on a Monday.": "แผนปกติเริ่มวันไหนก็ได้ บล็อกของแอปเริ่มวันจันทร์",
+  "As a normal plan it opens in the plan builder, from the test week, on the day you picked. Nothing reaches her until you assign it.": "แผนปกติจะเปิดในตัวสร้างแผน เริ่มจากสัปดาห์ทดสอบในวันที่คุณเลือก เธอจะไม่ได้รับอะไรจนกว่าคุณจะมอบหมายให้",
+  "Create as a normal plan": "สร้างเป็นแผนปกติ",
+  "The app block buttons need a Monday.": "ปุ่มบล็อกของแอปต้องเลือกวันจันทร์"
 }

@@ -800,7 +800,6 @@
   "Pair an athlete first: only connected athletes can get an app block.": "请先配对运动员：只有已连接的运动员才能收到 App 训练块。",
   "Pick an athlete": "选择运动员",
   "Test week starts": "测试周开始",
-  "The test week starts on a Monday.": "测试周从周一开始。",
   "Take it into account": "考虑进去",
   "Creating…": "正在创建…",
   "Create and send to {name}": "创建并发送给 {name}",
@@ -1227,5 +1226,9 @@
   "Step when a lift goes up": "加重幅度",
   "Green ↑ auto: the weight goes up by the step after a session at the top of the reps. Grey: her last weight.": "绿色 ↑ 自动：一次训练达到次数上限后，重量按幅度增加。灰色：沿用她上次的重量。",
   "Starts on": "开始日期",
-  "Every session moves by the same number of days, so the days between sessions stay the same.": "每次训练都顺延相同的天数，训练之间的间隔保持不变。"
+  "Every session moves by the same number of days, so the days between sessions stay the same.": "每次训练都顺延相同的天数，训练之间的间隔保持不变。",
+  "A normal plan can start on any day; an app block starts on a Monday.": "普通计划可以从任意一天开始；App 训练块从周一开始。",
+  "As a normal plan it opens in the plan builder, from the test week, on the day you picked. Nothing reaches her until you assign it.": "作为普通计划，它会在计划编辑器中打开，从测试周开始，起始日为你选的那天。在你分配给她之前，她不会收到任何内容。",
+  "Create as a normal plan": "创建为普通计划",
+  "The app block buttons need a Monday.": "App 训练块的按钮需要选周一。"
 }

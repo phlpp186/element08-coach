@@ -800,7 +800,6 @@
   "Pair an athlete first: only connected athletes can get an app block.": "先にアスリートとペアリングしてください。アプリのブロックを受け取れるのは接続済みのアスリートだけです。",
   "Pick an athlete": "アスリートを選択",
   "Test week starts": "テスト週の開始日",
-  "The test week starts on a Monday.": "テスト週は月曜日に始まります。",
   "Take it into account": "考慮する",
   "Creating…": "作成中…",
   "Create and send to {name}": "作成して{name}に送信",
@@ -1227,5 +1226,9 @@
   "Step when a lift goes up": "重量を上げる幅",
   "Green ↑ auto: the weight goes up by the step after a session at the top of the reps. Grey: her last weight.": "緑の ↑ 自動: 目標回数の上限まで届いたセッションの後、重量が上がります。グレー: 彼女の前回の重量。",
   "Starts on": "開始日",
-  "Every session moves by the same number of days, so the days between sessions stay the same.": "すべてのセッションが同じ日数だけずれるので、セッション同士の間隔は変わりません。"
+  "Every session moves by the same number of days, so the days between sessions stay the same.": "すべてのセッションが同じ日数だけずれるので、セッション同士の間隔は変わりません。",
+  "A normal plan can start on any day; an app block starts on a Monday.": "通常のプランはどの曜日からでも始められます。アプリのブロックは月曜に始まります。",
+  "As a normal plan it opens in the plan builder, from the test week, on the day you picked. Nothing reaches her until you assign it.": "通常のプランとして、テスト週から選んだ日に始まる形でプランビルダーで開きます。割り当てるまで彼女には何も届きません。",
+  "Create as a normal plan": "通常のプランとして作成",
+  "The app block buttons need a Monday.": "アプリのブロックのボタンには月曜日が必要です。"
 }

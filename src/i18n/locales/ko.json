@@ -800,7 +800,6 @@
   "Pair an athlete first: only connected athletes can get an app block.": "먼저 선수와 연결하세요. 연결된 선수만 앱 블록을 받을 수 있습니다.",
   "Pick an athlete": "선수 선택",
   "Test week starts": "테스트 주 시작일",
-  "The test week starts on a Monday.": "테스트 주는 월요일에 시작합니다.",
   "Take it into account": "반영하기",
   "Creating…": "만드는 중…",
   "Create and send to {name}": "만들어서 {name}에게 보내기",
@@ -1227,5 +1226,9 @@
   "Step when a lift goes up": "무게를 올리는 폭",
   "Green ↑ auto: the weight goes up by the step after a session at the top of the reps. Grey: her last weight.": "초록 ↑ 자동: 목표 횟수 상한에 도달한 세션 뒤에 무게가 그만큼 올라가요. 회색: 그녀의 지난번 무게.",
   "Starts on": "시작일",
-  "Every session moves by the same number of days, so the days between sessions stay the same.": "모든 세션이 같은 날수만큼 옮겨져서 세션 사이 간격은 그대로예요."
+  "Every session moves by the same number of days, so the days between sessions stay the same.": "모든 세션이 같은 날수만큼 옮겨져서 세션 사이 간격은 그대로예요.",
+  "A normal plan can start on any day; an app block starts on a Monday.": "일반 플랜은 아무 날에나 시작할 수 있고, 앱 블록은 월요일에 시작해요.",
+  "As a normal plan it opens in the plan builder, from the test week, on the day you picked. Nothing reaches her until you assign it.": "일반 플랜으로 만들면 테스트 주부터, 고른 날에 시작하도록 플랜 빌더에서 열려요. 배정하기 전까지 그녀에게는 아무것도 가지 않아요.",
+  "Create as a normal plan": "일반 플랜으로 만들기",
+  "The app block buttons need a Monday.": "앱 블록 버튼은 월요일이 필요해요."
 }

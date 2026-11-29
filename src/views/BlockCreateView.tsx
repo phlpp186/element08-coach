@@ -4,7 +4,10 @@
  * questions for one paired athlete, or for herself; the block service builds
  * it, the plan goes to the coach's library (assigned to the athlete now, or
  * sent later from the editor; the coach's own shows in her own app), and the
- * block editor opens.
+ * block editor opens. Or the block becomes a normal plan at once (Philipp,
+ * 2026-11-29: "I prefer to have just one builder"): copied from its test week
+ * (lib/blockCopy), starting on any day, opened in the plan builder; no block
+ * goes to the library.
  */
 import { useEffect, useState } from 'react';
 import { navigate } from '../hooks/useHashRoute';
@@ -22,7 +25,12 @@ import {
   type Pull,
 } from '../lib/appBlock';
 import { newDefId } from '../lib/planLibrary';
-import { calendarFormat, formatIso, mondayOf, todayIso } from '../lib/e08plan';
+import { calendarFormat, formatIso, mondayOf, todayIso, type BuilderPlan } from '../lib/e08plan';
+import { blockToBuilder } from '../lib/blockCopy';
+import { templateTr } from '../lib/coachTemplates/tr';
+import { tr } from '../i18n';
+import { getAthletes, newPlanId, upsertPlan } from '../lib/store';
+import { saveToLibrary } from '../lib/supabase/planLibrary';
 import { useAuth } from '../lib/supabase/AuthProvider';
 import {
   remoteBlockService,
@@ -58,6 +66,9 @@ export interface CreateDeps {
   insert(title: string, definition: Json): Promise<string>;
   assign(planId: string, studentId: string): Promise<void>;
   open(planId: string): void;
+  /** Keep a normal plan made from a block (for this athlete, or none) and
+   *  open it in the plan builder. */
+  makePlan(plan: BuilderPlan, studentId: string | null): void;
 }
 
 const LIVE: CreateDeps = {
@@ -67,10 +78,16 @@ const LIVE: CreateDeps = {
     await assignPlan(planId, studentId);
   },
   open: (planId) => navigate(`/block/${planId}`, { replace: true }),
+  makePlan: (plan, studentId) => {
+    const athleteId = studentId ? (getAthletes().find((a) => a.studentId === studentId)?.id ?? null) : null;
+    const rec = upsertPlan({ id: newPlanId(), athleteId, plan, updatedAt: '' });
+    void saveToLibrary(rec.id, rec.plan);
+    navigate(`/plan/${rec.id}`, { replace: true });
+  },
 };
 
 export function BlockCreateView({ presetStudentId }: { presetStudentId: string | null }) {
-  const { session, isCoach } = useAuth();
+  const { session, isCoach, profile } = useAuth();
   const { athletes, loading } = useRoster();
   return (
     <BlockCreateForm
@@ -78,6 +95,7 @@ export function BlockCreateView({ presetStudentId }: { presetStudentId: string |
       online={!!session && isCoach}
       athletes={athletes}
       loading={loading}
+      author={profile?.display_name ?? ''}
       deps={LIVE}
     />
   );
@@ -88,12 +106,15 @@ export function BlockCreateForm({
   online,
   athletes,
   loading,
+  author = '',
   deps,
 }: {
   presetStudentId: string | null;
   online: boolean;
   athletes: { studentId: string; name: string }[];
   loading: boolean;
+  /** The coach's name, for a normal plan's coach line. */
+  author?: string;
   deps: CreateDeps;
 }) {
   const t = useT();
@@ -106,7 +127,7 @@ export function BlockCreateForm({
   const [kgStep, setKgStep] = useState(DEFAULT_KG_STEP);
   const [pull, setPull] = useState<Pull>('weighted');
   const [cycle, setCycle] = useState(false);
-  const [busy, setBusy] = useState<'now' | 'later' | null>(null);
+  const [busy, setBusy] = useState<'now' | 'later' | 'plan' | null>(null);
   const [error, setError] = useState<string | null>(null);
   const { service } = deps;
 
@@ -133,7 +154,46 @@ export function BlockCreateForm({
   const forWhom = blockForOf(studentId, athletes);
   const self = forWhom?.self === true;
   const athlete = forWhom && !forWhom.self ? forWhom : null;
-  const ready = !!block && !!forWhom && isMonday(start) && !busy;
+  // A block is built in Monday weeks; a normal plan starts on any day.
+  const readyPlan = !!block && !!forWhom && /^\d{4}-\d{2}-\d{2}$/.test(start) && !busy;
+  const ready = readyPlan && isMonday(start);
+
+  /** The block as a normal plan from its test week, on the picked day. */
+  const createPlan = async () => {
+    if (!block || !forWhom) return;
+    setBusy('plan');
+    setError(null);
+    const name = blockPlanName(forWhom, block.name);
+    try {
+      const r = await service.call({
+        op: 'create',
+        block: block.id,
+        start: mondayOf(start),
+        answers: { focus, kgStep, pull, cycle },
+        name,
+      });
+      if (!r.ok || !r.data.plan) {
+        setError(r.ok ? t('The block service did not answer.') : failureText(r.reason, r.message, t));
+        return;
+      }
+      const plan = blockToBuilder(r.data.plan, {
+        fromIndex: 0,
+        startDate: start,
+        name,
+        author,
+        her: null,
+        today: todayIso(),
+        names: r.data.info?.exercises,
+        tr,
+        t: templateTr(),
+      });
+      deps.makePlan(plan, forWhom.self ? null : forWhom.studentId);
+    } catch (e) {
+      setError(fill(t('Could not create the block: {error}'), { error: (e as Error).message }));
+    } finally {
+      setBusy(null);
+    }
+  };
 
   /** `send` assigns it to her now; without, it waits for Send in the editor.
    *  The coach's own goes to her library, which her app follows. */
@@ -238,10 +298,11 @@ export function BlockCreateForm({
                 type="date"
                 className="field"
                 value={start}
-                onChange={(e) => e.target.value && setStart(mondayOf(e.target.value))}
+                onChange={(e) => e.target.value && setStart(e.target.value)}
               />
               <span className="mt-1 block text-xs text-textDim">
-                {isMonday(start) ? formatIso(DATE_FMT, start) : ''} · {t('The test week starts on a Monday.')}
+                {/^\d{4}-\d{2}-\d{2}$/.test(start) ? formatIso(DATE_FMT, start) : ''} ·{' '}
+                {t('A normal plan can start on any day; an app block starts on a Monday.')}
               </span>
               <span className={lbl}>{self ? t('Where do you dive?') : t('Where does she dive?')}</span>
               <div className="flex flex-wrap gap-1.5">
@@ -286,17 +347,20 @@ export function BlockCreateForm({
                 ? t('It goes to your library and shows in your own app as your own plan, like one you started there.')
                 : t('Send it now and she gets it right away, or create it first and send it from the editor when it is ready. It shows in your app either way.')}
             </p>
+            <p className="text-sm text-textDim">
+              {t('As a normal plan it opens in the plan builder, from the test week, on the day you picked. Nothing reaches her until you assign it.')}
+            </p>
             <div className="flex flex-wrap justify-end gap-2">
               {self ? (
-                <button disabled={!ready} onClick={() => void create(false)} className="pill pill-on btn-raised px-4 py-2">
-                  {busy ? t('Creating…') : t('Create for myself')}
+                <button disabled={!ready} onClick={() => void create(false)} className="pill px-4 py-2">
+                  {busy === 'later' ? t('Creating…') : t('Create for myself')}
                 </button>
               ) : (
                 <>
                   <button disabled={!ready} onClick={() => void create(false)} className="pill px-4 py-2">
                     {busy === 'later' ? t('Creating…') : t('Create, send later')}
                   </button>
-                  <button disabled={!ready} onClick={() => void create(true)} className="pill pill-on btn-raised px-4 py-2">
+                  <button disabled={!ready} onClick={() => void create(true)} className="pill px-4 py-2">
                     {busy === 'now'
                       ? t('Creating…')
                       : athlete
@@ -305,7 +369,13 @@ export function BlockCreateForm({
                   </button>
                 </>
               )}
+              <button disabled={!readyPlan} onClick={() => void createPlan()} className="pill pill-on btn-raised px-4 py-2">
+                {busy === 'plan' ? t('Creating…') : t('Create as a normal plan')}
+              </button>
             </div>
+            {readyPlan && !isMonday(start) && (
+              <p className="text-right text-xs text-textDim">{t('The app block buttons need a Monday.')}</p>
+            )}
           </div>
           {error && <p className="mt-2 text-sm text-red">{error}</p>}
         </section>

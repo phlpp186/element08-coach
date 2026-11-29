@@ -800,7 +800,6 @@
   "Pair an athlete first: only connected athletes can get an app block.": "Associe d’abord un athlète : seuls les athlètes connectés peuvent recevoir un bloc de l’app.",
   "Pick an athlete": "Choisis un athlète",
   "Test week starts": "Début de la semaine de test",
-  "The test week starts on a Monday.": "La semaine de test commence un lundi.",
   "Take it into account": "En tenir compte",
   "Creating…": "Création…",
   "Create and send to {name}": "Créer et envoyer à {name}",
@@ -1227,5 +1226,9 @@
   "Step when a lift goes up": "Palier quand une charge monte",
   "Green ↑ auto: the weight goes up by the step after a session at the top of the reps. Grey: her last weight.": "↑ auto en vert : la charge monte d’un palier après une séance au haut des répétitions. Gris : sa dernière charge.",
   "Starts on": "Commence le",
-  "Every session moves by the same number of days, so the days between sessions stay the same.": "Chaque séance se décale du même nombre de jours : l’écart entre les séances reste le même."
+  "Every session moves by the same number of days, so the days between sessions stay the same.": "Chaque séance se décale du même nombre de jours : l’écart entre les séances reste le même.",
+  "A normal plan can start on any day; an app block starts on a Monday.": "Un plan normal peut commencer n’importe quel jour ; un bloc de l’app commence un lundi.",
+  "As a normal plan it opens in the plan builder, from the test week, on the day you picked. Nothing reaches her until you assign it.": "En plan normal, il s’ouvre dans le créateur de plan, à partir de la semaine de tests, le jour choisi. Elle ne reçoit rien tant que tu ne le lui assignes pas.",
+  "Create as a normal plan": "Créer en plan normal",
+  "The app block buttons need a Monday.": "Les boutons du bloc de l’app demandent un lundi."
 }
