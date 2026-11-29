@@ -8,6 +8,11 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { navigate, setLeaveGuard } from '../hooks/useHashRoute';
 import { tr, useT } from '../i18n';
+import { blockToBuilder } from '../lib/blockCopy';
+import { templateTr } from '../lib/coachTemplates/tr';
+import { todayIso } from '../lib/e08plan';
+import { getAthletes, newPlanId, upsertPlan } from '../lib/store';
+import { saveToLibrary } from '../lib/supabase/planLibrary';
 import {
   asBlockPlan,
   blockDefinition,
@@ -39,7 +44,7 @@ const coachForOf = (definition: unknown): CoachFor | undefined =>
 
 export function BlockEditorView({ cloudPlanId }: { cloudPlanId: string }) {
   const t = useT();
-  const { session, isCoach, loading: authLoading } = useAuth();
+  const { session, isCoach, loading: authLoading, profile } = useAuth();
   const userId = session?.user?.id ?? null;
   const draft = useBlockDraft(remoteBlockService);
   const { load, markSaved } = draft;
@@ -193,6 +198,27 @@ export function BlockEditorView({ cloudPlanId }: { cloudPlanId: string }) {
     }
   };
 
+  // A normal plan of the block, saved to the library and opened in the
+  // builder; she keeps the block until the coach sends her the copy.
+  const doCopy = (fromIndex: number, name: string) => {
+    const p = draft.plan;
+    if (!p) return;
+    const copy = blockToBuilder(p, {
+      fromIndex,
+      name,
+      author: profile?.display_name ?? '',
+      her,
+      today: todayIso(),
+      names: draft.info?.exercises,
+      tr,
+      t: templateTr(),
+    });
+    const athleteId = coachFor ? (getAthletes().find((a) => a.studentId === coachFor.studentId)?.id ?? null) : null;
+    const rec = upsertPlan({ id: newPlanId(), athleteId, plan: copy, updatedAt: '' });
+    void saveToLibrary(rec.id, rec.plan);
+    navigate(`/plan/${rec.id}`);
+  };
+
   const shell = (text: string, tone = 'text-textDim') => (
     <main className="mx-auto max-w-4xl space-y-3 px-5 py-6">
       <p className={`text-sm ${tone}`}>{text}</p>
@@ -228,6 +254,7 @@ export function BlockEditorView({ cloudPlanId }: { cloudPlanId: string }) {
       save={save}
       onSave={() => void doSave()}
       onDone={() => navigate('/plan')}
+      onCopy={doCopy}
     />
   );
 }

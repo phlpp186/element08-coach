@@ -62,7 +62,7 @@ import {
 } from '../../lib/e08plan';
 import { fill, useT } from '../../i18n';
 import type { BlockDraft, DraftStatus } from './useBlockDraft';
-import { AddExerciseDialog, AddSessionDialog, DayPicker } from './BlockDialogs';
+import { AddExerciseDialog, AddSessionDialog, CopyPlanDialog, DayPicker } from './BlockDialogs';
 import { SessionEditor } from '../sessions';
 import { HerNumbers, HowItWorks } from './BlockPanels';
 
@@ -136,6 +136,7 @@ export function BlockEditor({
   save,
   onSave,
   onDone,
+  onCopy,
 }: {
   draft: BlockDraft;
   title: string;
@@ -149,6 +150,8 @@ export function BlockEditor({
   save: SaveState;
   onSave: () => void;
   onDone: () => void;
+  /** Make a normal plan of the block from this week (lib/blockCopy). */
+  onCopy?: (fromIndex: number, name: string) => void;
 }) {
   const t = useT();
   const plan = draft.plan!;
@@ -160,6 +163,7 @@ export function BlockEditor({
   const [adding, setAdding] = useState<{ session: BlockSession; week: FlatWeek } | null>(null);
   const [addingSession, setAddingSession] = useState<{ week: FlatWeek; day: DayChoice } | null>(null);
   const [editing, setEditing] = useState<string | null>(null);
+  const [copying, setCopying] = useState(false);
   const [showHow, setShowHow] = useState(() => typeof window === 'undefined' || window.matchMedia('(min-width: 1024px)').matches);
   const info = draft.info;
   const canServer = draft.status === 'ready' && !draft.busy;
@@ -221,10 +225,15 @@ export function BlockEditor({
           <h2 className="text-lg text-text">{title}</h2>
           {send ? <SendTag send={send} /> : <PhoneTag phone={phone} />}
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           <button onClick={() => setShowHow((v) => !v)} className={`pill px-3 py-1.5 text-sm ${showHow ? 'pill-on' : ''}`}>
             {t('How it works')}
           </button>
+          {onCopy && (
+            <button onClick={() => setCopying(true)} disabled={draft.busy} className="pill px-3 py-1.5 text-sm">
+              {t('Copy to a normal plan')}
+            </button>
+          )}
           <button onClick={onDone} className="pill px-3 py-1.5 text-sm">
             {t('Done')}
           </button>
@@ -284,6 +293,19 @@ export function BlockEditor({
           onAdd={(fn) => {
             draft.local(fn);
             setAddingSession(null);
+          }}
+        />
+      )}
+
+      {copying && onCopy && (
+        <CopyPlanDialog
+          plan={plan}
+          her={her}
+          dirty={draft.dirty}
+          onClose={() => setCopying(false)}
+          onMake={(fromIndex, name) => {
+            setCopying(false);
+            onCopy(fromIndex, name);
           }}
         />
       )}

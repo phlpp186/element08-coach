@@ -1,0 +1,497 @@
+/**
+ * An app block copied into a normal plan for the plan builder, from a week
+ * the coach picks (Philipp, 2026-11-29: the block editor is not as versatile
+ * as the builder, and his athlete keeps her exercises and progression).
+ *
+ * The builder's model has no "% e1RM" lines, tests, daily list or "any day"
+ * sessions, so the copy writes them out with her numbers as they are now:
+ * - "% e1RM" lines get her kg: her working e1RM (what her phone last sent)
+ *   times the line's band, rounded to the plate as her phone rounds it; the
+ *   first upcoming line of a lift takes the weight her phone said her next
+ *   session asks for. From then on the coach raises the weights.
+ * - Zone and sprint-power lines get her bpm, watts or split.
+ * - A block workout becomes a fitness program (one part per exercise, its
+ *   sets as rounds) so she still presses Start; the program has no weight
+ *   field, so the lines with their weights go in the session's notes.
+ * - A CO2 or O2 table is sized from her dry static, as her phone sizes it.
+ * - Optional "any day" sessions and the daily list go in the week's notes;
+ *   an "any day" session that is not optional keeps its day.
+ *
+ * Pure: no React, no Supabase, so every rule has a test.
+ */
+import {
+  addedAsBuilder,
+  flatPhases,
+  isUnplaced,
+  linesLocked,
+  modeOf,
+  type BlockExercise,
+  type BlockPlan,
+  type BlockSession,
+  type BlockTest,
+  type BlockWeek,
+  type FlatWeek,
+  type HerState,
+} from './appBlock';
+import {
+  addDays,
+  DEFAULT_INTENSITY,
+  emptyDay,
+  emptyWeek,
+  MESO_TYPES,
+  normIntensity,
+  normalizePlan,
+  uid,
+  type BuilderPhase,
+  type BuilderPlan,
+  type BuilderSession,
+  type BuilderWeek,
+  type MesoType,
+} from './e08plan';
+import type { Tr } from './coachTemplates/deliver';
+import type { TrainingBlock } from './coachTemplates/deps';
+import { isCoachExercise } from './coachTemplates/exercises';
+import type { ProgramItem, TemplateBlock } from './coachTemplates/model';
+import { withBuilderParts } from './coachTemplates/portal';
+
+type Obj = Record<string, unknown>;
+const isObj = (v: unknown): v is Obj => !!v && typeof v === 'object' && !Array.isArray(v);
+const num = (v: unknown): number | null => (typeof v === 'number' && Number.isFinite(v) ? v : null);
+const pos = (v: unknown): number | null => {
+  const n = num(v);
+  return n != null && n > 0 ? n : null;
+};
+/** `{slot}`s filled in a translated string (the i18n module's fill, without
+ *  pulling React into this file). */
+const fill = (s: string, vars: Record<string, string | number>) =>
+  s.replace(/\{(\w+)\}/g, (m, k: string) => (k in vars ? String(vars[k]) : m));
+
+// ── Her numbers, the way her phone works them out ────────────────────────────
+
+/** Plates come in 2.5 kg steps (the app's planTests.roundKg). */
+const roundKg = (kg: number) => Math.round(kg / 2.5) * 2.5;
+const fmtKg = (n: number) => String(Math.round(n * 100) / 100);
+
+export function kgText([lo, hi]: [number, number]): string {
+  return lo === hi ? `${fmtKg(lo)} kg` : `${fmtKg(lo)}-${fmtKg(hi)} kg`;
+}
+
+/** Zones by % of LTHR, as the app's planTests has them. */
+const LTHR_ZONES: [number | null, number | null][] = [
+  [null, 0.81],
+  [0.81, 0.89],
+  [0.9, 0.93],
+  [0.94, 0.99],
+  [1.0, null],
+];
+
+/** "158-166", "< 136", "168+" (the app's zoneText). */
+export function zoneText(zone: number, lthr: number): string {
+  const [lo, hi] = LTHR_ZONES[Math.max(1, Math.min(5, Math.round(zone))) - 1].map((x) =>
+    x == null ? null : Math.round(lthr * x),
+  );
+  if (lo == null) return `< ${hi}`;
+  if (hi == null) return `${lo}+`;
+  return `${lo}-${hi}`;
+}
+
+/** "1:09 /500 m" (the app's splitText). */
+function splitText(split500: number): string {
+  const s = Math.round(split500);
+  return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')} /500 m`;
+}
+
+const clock = (sec: number) => `${Math.floor(sec / 60)}:${String(Math.round(sec) % 60).padStart(2, '0')}`;
+
+/** What the copy reads her numbers from. */
+export interface HerNumbers {
+  /** Lift id → the e1RM her logs moved it to (else week 0's) and the weight
+   *  her next session of it asks for. */
+  lifts: Map<string, { e1rm: number; next: number | null }>;
+  lthr: number | null;
+  sprintAvg: number | null;
+  sprintSplit: number | null;
+  staticSec: number | null;
+}
+
+const derives = (t: BlockTest): Obj => {
+  const d = (t as unknown as { derives?: unknown }).derives;
+  return isObj(d) ? d : {};
+};
+
+/** Her numbers from what her phone sent (null when it sent nothing yet).
+ *  Results: the first test round, else the retest, as her phone reads them. */
+export function herNumbers(her: HerState | null, tests: BlockTest[]): HerNumbers {
+  const value = (pick: (d: Obj) => boolean, field: string): number | null => {
+    const t = tests.find((x) => pick(derives(x)));
+    if (!t || !her) return null;
+    return pos(her.baseline[t.id]?.[field]) ?? pos(her.retest[t.id]?.[field]);
+  };
+  const lifts = new Map<string, { e1rm: number; next: number | null }>();
+  for (const l of her?.lifts ?? []) {
+    const e1rm = pos(l.working) ?? pos(l.e1rm);
+    if (e1rm != null) lifts.set(l.id, { e1rm, next: pos(l.next) });
+  }
+  return {
+    lifts,
+    lthr: value((d) => !!d.lthr, 'lthr'),
+    sprintAvg: value((d) => !!d.power, 'avg'),
+    sprintSplit: value((d) => !!d.power, 'avg_split'),
+    staticSec: value((d) => !!d.static, 's'),
+  };
+}
+
+const NO_NUMBERS: HerNumbers = { lifts: new Map(), lthr: null, sprintAvg: null, sprintSplit: null, staticSec: null };
+
+/** "250 W", or "1:09 /500 m" when her sprint was entered as a split (her
+ *  phone paces those targets by split: power goes with the cube of speed). */
+function powerText(pct: number, n: HerNumbers): string | null {
+  if (n.sprintSplit) return splitText(n.sprintSplit * Math.cbrt(100 / pct));
+  if (n.sprintAvg) return `${Math.round((n.sprintAvg * pct) / 100)} W`;
+  return null;
+}
+
+// ── One line with her numbers in it ──────────────────────────────────────────
+
+interface E1rmTarget {
+  ex: string;
+  pct: [number, number];
+}
+
+function e1rmOf(line: BlockExercise): E1rmTarget | null {
+  const t = line.target;
+  if (!isObj(t) || !isObj(t.e1rm)) return null;
+  const { ex, pct } = t.e1rm as { ex?: unknown; pct?: unknown };
+  if (typeof ex !== 'string' || !Array.isArray(pct) || pct.length !== 2) return null;
+  const [lo, hi] = pct.map(num);
+  return lo != null && hi != null ? { ex, pct: [lo, hi] } : null;
+}
+
+/** The copy as it goes along: which lifts already had their next weight. */
+interface Ctx {
+  numbers: HerNumbers;
+  today: string;
+  /** Lifts whose first upcoming line took `next`. */
+  started: Set<string>;
+  /** Lifts a copied "% e1RM" line loads. */
+  used: Set<string>;
+  names: Record<string, string>;
+  tr: (s: string) => string;
+}
+
+/** A line's text with her kg, bpm or pace written in. */
+function lineWithNumbers(line: BlockExercise, date: string, ctx: Ctx): string {
+  const text = line.description.trim();
+  const t = isObj(line.target) ? line.target : {};
+  const e1rm = e1rmOf(line);
+  if (e1rm) {
+    const lift = ctx.numbers.lifts.get(e1rm.ex);
+    if (!lift) return text;
+    ctx.used.add(e1rm.ex);
+    let band: [number, number] = [roundKg((lift.e1rm * e1rm.pct[0]) / 100), roundKg((lift.e1rm * e1rm.pct[1]) / 100)];
+    if (date >= ctx.today && !ctx.started.has(e1rm.ex)) {
+      ctx.started.add(e1rm.ex);
+      if (lift.next != null) band = [lift.next, lift.next];
+    }
+    const pct = `${e1rm.pct[0]}-${e1rm.pct[1]}% e1RM`;
+    return text.includes(pct) ? text.replace(pct, `${kgText(band)} (${pct})`) : `${text} (${kgText(band)})`;
+  }
+  const zone = num(t.zone);
+  if (zone != null && ctx.numbers.lthr) return `${text} (Zone ${zone}: ${zoneText(zone, ctx.numbers.lthr)} bpm)`;
+  const power = pos(t.power);
+  if (power != null) {
+    const v = powerText(power, ctx.numbers);
+    if (v) return `${text} (${power}%: ${v})`;
+  }
+  return text;
+}
+
+// ── A block workout as a fitness program ─────────────────────────────────────
+
+interface WorkoutItem {
+  id?: string;
+  name?: string;
+  measure?: string;
+  sets?: number;
+  reps?: number;
+  repsHigh?: number;
+  sec?: number;
+  m?: number;
+  restSec?: number;
+}
+
+interface Segment {
+  kind?: string;
+  sec?: number;
+  zone?: string | number;
+  powerPct?: number;
+}
+
+/** "Zone 4 (158-166 bpm)", "Zone 4" without her threshold. */
+function zoneName(zone: unknown, ctx: Ctx): string | null {
+  const z = num(typeof zone === 'string' ? Number(zone) : zone);
+  if (z == null) return null;
+  return ctx.numbers.lthr ? `Zone ${z} (${zoneText(z, ctx.numbers.lthr)} bpm)` : `Zone ${z}`;
+}
+
+/** A timed segment as a program exercise on the clock, named with its target. */
+function segmentName(s: Segment, ctx: Ctx): string {
+  const zone = zoneName(s.zone, ctx);
+  const withZone = (what: string) => (zone ? `${what}, ${zone}` : what);
+  switch (s.kind) {
+    case 'warmup':
+      return withZone(ctx.tr('Warm-up'));
+    case 'easy':
+      return withZone(ctx.tr('Easy'));
+    case 'break':
+      return withZone(ctx.tr('Break'));
+    case 'sprint':
+      return ctx.tr('Sprint, all out');
+    default: {
+      const pct = pos(s.powerPct);
+      if (pct != null) {
+        const v = powerText(pct, ctx.numbers);
+        const what = fill(ctx.tr('Hard, {pct}% sprint power'), { pct });
+        return v ? `${what} (${v})` : what;
+      }
+      return zone ?? ctx.tr('Hard');
+    }
+  }
+}
+
+function programItem(it: WorkoutItem, ctx: Ctx): ProgramItem {
+  const id = typeof it.id === 'string' ? it.id : '';
+  const name = (typeof it.name === 'string' && it.name.trim()) || ctx.names[id] || id || ctx.tr('Exercise');
+  const listed = isCoachExercise(id) ? { exerciseId: id } : {};
+  const restSec = Math.max(0, Math.round(num(it.restSec) ?? 0));
+  if (it.measure === 'time') return { name, workSec: Math.round(pos(it.sec) ?? 30), restSec, ...listed };
+  // A program counts reps or a clock: a carry is one "rep" of its distance.
+  if (it.measure === 'distance') return { name: `${name} ${fmtKg(pos(it.m) ?? 0)} m`, workSec: 0, reps: 1, restSec, ...listed };
+  const reps = Math.max(1, Math.round(pos(it.reps) ?? 1));
+  const high = pos(it.repsHigh);
+  return { name, workSec: 0, reps, ...(high != null && high > reps ? { repsHigh: Math.round(high) } : {}), restSec, ...listed };
+}
+
+/** The workout as program parts: each exercise its own part with its sets as
+ *  rounds (the builder's "one card with sets inside"), each run of timed
+ *  segments one part on the clock. Null for a block kind a program cannot
+ *  hold: the session then keeps its lines as text. */
+function programParts(workout: unknown, ctx: Ctx): TemplateBlock[] | null {
+  const blocks = isObj(workout) && Array.isArray(workout.blocks) ? workout.blocks : [];
+  const parts: TemplateBlock[] = [];
+  const part = (reps: number, items: ProgramItem[]): TemplateBlock => ({
+    id: `fit-${parts.length}`,
+    name: '',
+    reps,
+    exercise: { kind: 'program', items },
+  });
+  for (const b of blocks) {
+    if (!isObj(b)) return null;
+    if (b.kind === 'sets' && Array.isArray(b.items)) {
+      for (const it of b.items as WorkoutItem[])
+        parts.push(part(Math.max(1, Math.round(pos(it.sets) ?? 1)), [programItem(it, ctx)]));
+    } else if (b.kind === 'timed' && Array.isArray(b.segments)) {
+      const items = (b.segments as Segment[])
+        .filter((s) => pos(s.sec) != null)
+        .map((s): ProgramItem => ({ name: segmentName(s, ctx), workSec: Math.round(s.sec!), restSec: 0 }));
+      if (items.length) parts.push(part(1, items));
+    } else return null;
+  }
+  return parts.length ? parts : null;
+}
+
+// ── Dry tables sized from her dry static ─────────────────────────────────────
+
+const holdRow = (sec: number, rest: number): TrainingBlock[] => [
+  { type: 'Rest', seconds: rest },
+  { type: 'Hold', seconds: sec },
+];
+
+/** The table her phone runs for this session (the app's planExtras): CO2 = 8
+ *  holds at 50 % of her static, recovery 2:00 down to 0:15; O2 = 8 holds
+ *  rising from 50 % to 80 %, recovery 2:00. Null without her static. */
+export function tableParts(dryRun: unknown, staticSec: number | null): TemplateBlock[] | null {
+  const dry = (rows: TrainingBlock[], i: number, reps = 1): TemplateBlock => ({
+    id: `dry-${i}`,
+    name: '',
+    reps,
+    exercise: { kind: 'dry', rows, holdTarget: null, lungVol: null },
+  });
+  if (dryRun === 'bikeExhale')
+    return [dry([{ type: 'Hold', seconds: 15, lungVol: 'FRC' }, { type: 'Rest', seconds: 45 }], 0, 8)];
+  if (!staticSec) return null;
+  if (dryRun === 'co2') {
+    const h = Math.round(staticSec * 0.5);
+    return Array.from({ length: 8 }, (_, i) => dry(holdRow(h, 120 - 15 * i), i));
+  }
+  if (dryRun === 'o2') {
+    const lo = staticSec * 0.5;
+    const hi = staticSec * 0.8;
+    return Array.from({ length: 8 }, (_, i) => dry(holdRow(Math.round(lo + ((hi - lo) * i) / 7), 120), i));
+  }
+  return null;
+}
+
+// ── Sessions and weeks ───────────────────────────────────────────────────────
+
+export interface CopyOptions {
+  /** Position (0-based) of the first week to copy. */
+  fromIndex: number;
+  name: string;
+  author: string;
+  her: HerState | null;
+  today: string;
+  /** Block exercise id → name, for an item without one. */
+  names?: Record<string, string>;
+  /** The portal's translator, for the words the copy writes. */
+  tr: (s: string) => string;
+  /** The shared template translator the program and table lines use. */
+  t: Tr;
+}
+
+const joinText = (...parts: (string | undefined | null)[]) =>
+  parts
+    .map((p) => (p ?? '').trim())
+    .filter(Boolean)
+    .join('\n\n');
+
+const notesOf = (s: BlockSession) => (typeof s.sessionNotes === 'string' ? s.sessionNotes : '');
+
+function copySession(s: BlockSession, date: string, ctx: Ctx, opts: CopyOptions): BuilderSession {
+  const lines = (s.exercises ?? []).map((e) => lineWithNumbers(e, date, ctx));
+  const own = (s.label ?? '').trim();
+  const label = s.optional && own ? fill(ctx.tr('{label} (optional)'), { label: own }) : own;
+  const target = num(s.coachTarget);
+  const base: BuilderSession = {
+    id: uid('sess'),
+    dayOfWeek: Math.min(6, Math.max(0, Math.floor(s.dayOfWeek ?? 0))),
+    label,
+    body: notesOf(s),
+    exercises: [],
+    mode: modeOf(s),
+    sessionType: typeof s.sessionType === 'string' ? s.sessionType : '',
+    ...(target != null && target >= 1 && target <= 10 ? { coachTarget: Math.round(target) } : {}),
+  };
+  // A block workout (or a table her phone sizes) becomes the builder's own
+  // program or table; the lines, with her numbers, are the notes above it.
+  const parts = s.workout && linesLocked(s) ? programParts(s.workout, ctx) : tableParts(s.dryRun, ctx.numbers.staticSec);
+  if (parts) {
+    const session = { ...base, body: joinText(base.body, lines.join('\n')) };
+    return { ...session, ...withBuilderParts(session, parts, { author: opts.author, t: opts.t }) };
+  }
+  // The coach's own table or program on a session she added rides along.
+  const app = s.workout && linesLocked(s) ? undefined : addedAsBuilder(s).app;
+  return {
+    ...base,
+    exercises: (s.exercises ?? []).flatMap((e, i) =>
+      lines[i] ? [{ id: uid('ex'), description: lines[i], ...(e.run === 'dry' || e.run === 'program' ? { run: e.run } : {}) }] : [],
+    ),
+    ...(app ? { app } : {}),
+  };
+}
+
+function bulletList(title: string, lines: string[]): string {
+  return lines.length ? `${title}\n${lines.map((l) => `• ${l}`).join('\n')}` : '';
+}
+
+/** The daily list, as written into each week's notes. */
+function dailyText(plan: BlockPlan, tr: (s: string) => string): string {
+  const daily = Array.isArray(plan.daily) ? (plan.daily as BlockSession[]) : [];
+  return daily
+    .map((d) => {
+      const label = (d.label ?? '').trim();
+      return bulletList(
+        label ? fill(tr('{label}, every day:'), { label }) : tr('Every day:'),
+        (d.exercises ?? []).map((e) => e.description.trim()).filter(Boolean),
+      );
+    })
+    .filter(Boolean)
+    .join('\n\n');
+}
+
+function copyWeekOf(w: FlatWeek, ctx: Ctx, opts: CopyOptions, daily: string): BuilderWeek {
+  const week: BlockWeek = w.week;
+  const all = [...(week.plannedSessions ?? [])].sort(
+    (a, b) => (a.dayOfWeek ?? 0) - (b.dayOfWeek ?? 0),
+  );
+  const optional = all.filter((s) => isUnplaced(s) && s.optional);
+  const sessions = all
+    .filter((s) => !(isUnplaced(s) && s.optional))
+    .map((s) => copySession(s, addDays(week.weekStart, s.dayOfWeek ?? 0), ctx, opts));
+  const optNotes = [...new Set(optional.map(notesOf).map((n) => n.trim()).filter(Boolean))];
+  const optText = joinText(
+    bulletList(
+      ctx.tr('Optional this week, on a day that suits you:'),
+      optional.map((s) => {
+        const what = (s.exercises ?? []).map((e) => lineWithNumbers(e, week.weekStart, ctx)).join('; ');
+        return what ? `${(s.label ?? '').trim()}: ${what}` : (s.label ?? '').trim();
+      }),
+    ),
+    optNotes.join('\n'),
+  );
+  return {
+    ...emptyWeek(),
+    focus: typeof week.focus === 'string' ? week.focus : '',
+    intensity: normIntensity(week.intensity) ?? DEFAULT_INTENSITY,
+    notes: joinText(typeof week.notes === 'string' ? week.notes : '', daily, optText),
+    sessions,
+  };
+}
+
+/** The first week worth copying: the one today falls in, or the next one on
+ *  its last day (Sunday), so a copy made at the weekend starts on Monday. */
+export function firstCopyWeek(weeks: FlatWeek[], today: string): number {
+  const i = weeks.findIndex((w) => !!w.week.weekStart && addDays(w.week.weekStart, 6) > today);
+  return i >= 0 ? i : Math.max(0, weeks.length - 1);
+}
+
+/** What her numbers were when the copy was made, for the plan's description:
+ *  the lifts the copy loads by %, not one an e1RM counts the body in
+ *  (weighted pull-up), which no line loads. */
+function numbersLine(her: HerState | null, n: HerNumbers, used: Set<string>, tr: (s: string) => string): string {
+  const parts: string[] = [];
+  for (const l of her?.lifts ?? []) {
+    const lift = used.has(l.id) ? n.lifts.get(l.id) : undefined;
+    if (lift) parts.push(`${l.name} e1RM ${fmtKg(Math.round(lift.e1rm * 10) / 10)} kg`);
+  }
+  if (n.lthr) parts.push(`LTHR ${Math.round(n.lthr)} bpm`);
+  const sprint = n.sprintSplit ? splitText(n.sprintSplit) : n.sprintAvg ? `${Math.round(n.sprintAvg)} W` : null;
+  if (sprint) parts.push(fill(tr('30 s sprint {v}'), { v: sprint }));
+  if (n.staticSec) parts.push(fill(tr('Dry static {v}'), { v: clock(n.staticSec) }));
+  return parts.join(', ');
+}
+
+/** The block from week `fromIndex` on as a normal plan (a season of its
+ *  phases), with fresh ids: a separate plan to her phone and the library. */
+export function blockToBuilder(plan: BlockPlan, opts: CopyOptions): BuilderPlan {
+  const numbers = opts.her ? herNumbers(opts.her, plan.tests ?? []) : NO_NUMBERS;
+  const ctx: Ctx = { numbers, today: opts.today, started: new Set(), used: new Set(), names: opts.names ?? {}, tr: opts.tr };
+  const daily = dailyText(plan, opts.tr);
+  const phases: BuilderPhase[] = [];
+  let first: FlatWeek | null = null;
+  for (const ph of flatPhases(plan)) {
+    const weeks = ph.weeks.filter((w) => w.index >= opts.fromIndex);
+    if (!weeks.length) continue;
+    first ??= weeks[0];
+    const type: MesoType = MESO_TYPES.includes(ph.type as MesoType) ? (ph.type as MesoType) : 'base';
+    phases.push({ id: uid('phase'), name: ph.name, type, weeks: weeks.map((w) => copyWeekOf(w, ctx, opts, daily)) });
+  }
+  const herLine = numbersLine(opts.her, numbers, ctx.used, opts.tr);
+  const at = opts.her?.at ? opts.her.at.slice(0, 10) : '';
+  return normalizePlan({
+    name: opts.name.trim(),
+    coach: opts.author,
+    description: joinText(
+      fill(opts.tr('Copied from {name}, week {n}.'), { name: (plan.name ?? '').trim(), n: first?.number ?? '' }),
+      herLine ? fill(opts.tr('Her numbers on {date}: {list}.'), { date: at, list: herLine }) : '',
+    ),
+    mode: 'general',
+    kind: 'season',
+    startDate: first?.week.weekStart ?? opts.today,
+    competitionDate: '',
+    structure: 'weeks',
+    weeks: [emptyWeek()],
+    days: [emptyDay()],
+    phases,
+  });
+}

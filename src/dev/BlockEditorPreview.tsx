@@ -25,6 +25,23 @@ import type { Json } from '../lib/supabase/coachData';
 import { BlockEditor, type SaveState } from '../components/block/BlockEditor';
 import { useBlockDraft } from '../components/block/useBlockDraft';
 import { BlockCreateForm } from '../views/BlockCreateView';
+import { blockToBuilder } from '../lib/blockCopy';
+import { templateTr } from '../lib/coachTemplates/tr';
+import { newPlanId, upsertPlan } from '../lib/store';
+import { tr } from '../i18n';
+import type { HerState } from '../lib/appBlock';
+
+/** The made-up athlete's numbers, as her phone would send them. */
+const PREVIEW_HER = (at: string): HerState => ({
+  at,
+  planUpdatedAt: null,
+  baseline: { sq3: { kg: 80 }, rhr: { bpm: 52 }, sta: { s: 180 } },
+  retest: {},
+  lifts: [
+    { id: 'squat', name: 'Squat', e1rm: 90, working: 70, next: 72.5 },
+    { id: 'deadlift', name: 'Deadlift', e1rm: 110, working: null, next: null },
+  ],
+});
 
 const NAMES: Record<string, string> = {
   squat: 'Squat',
@@ -71,7 +88,9 @@ function session(
     const swapped = src.swaps?.[p.id];
     const item = swapped ? { ...p, id: swapped, name: NAMES[swapped] ?? swapped, pct: undefined } : p;
     if (drop.has(p.id) || src.excluded?.includes(p.id)) continue;
-    lines.push({ id: '', description: itemLine(item), ref: item.id });
+    // A "% e1RM" line names its lift, which her phone (and a copy to a
+    // normal plan) turns into kg.
+    lines.push({ id: '', description: itemLine(item), ref: item.id, ...(item.pct ? { target: { e1rm: { ex: item.id, pct: item.pct } } } : {}) });
     items.push(item);
   }
   for (const a of adds) {
@@ -121,8 +140,10 @@ function build(src: BlockSource, prev: BlockPlan | null, name = 'Mia · Toy Bloc
               ],
               src,
             ),
-            session(`${w}-d2-t`, 2, 'Dry table', ['Hold table: 6 rounds, rest shrinking by 15 s', 'Relaxed breathing between'], src, {
+            session(`${w}-d2-t`, 2, 'Dry table', ['CO2 table: 8 holds at about 50% of your dry static, recovery 2:00 down to 0:15'], src, {
               mode: 'dry',
+              sessionType: 'co2_table',
+              dryRun: 'co2',
             }),
             session(`${w}-d3-b`, 3, 'Session B', [it('deadlift', 3, 5, { pct: [70, 75], restSec: 180 }), it('pushup', 3, 10, { rpe: '8' })], src),
             session(`${w}-fl-w`, 5, 'Water', [water], src, {
@@ -148,8 +169,20 @@ function build(src: BlockSource, prev: BlockPlan | null, name = 'Mia · Toy Bloc
     ],
     source: src,
     tests: [
-      { id: 'sq3', name: 'Squat 3RM', fields: [{ key: 'kg', unit: 'kg' }] },
+      { id: 'sq3', name: 'Squat 3RM', fields: [{ key: 'kg', unit: 'kg' }], derives: { e1rm: 'squat' } },
       { id: 'rhr', name: 'Resting HR', fields: [{ key: 'bpm', unit: 'bpm' }] },
+      { id: 'sta', name: 'Dry static', fields: [{ key: 's', unit: 's' }], derives: { static: true } },
+    ] as BlockPlan['tests'],
+    daily: [
+      {
+        id: 'sc-daily',
+        dayOfWeek: 0,
+        label: 'Daily mobility (10 min)',
+        exercises: [
+          { id: 'sc-daily-1', description: 'Open book: 2 x 8 per side' },
+          { id: 'sc-daily-2', description: 'Hip flexor stretch: 2 x 45 s' },
+        ],
+      },
     ],
     coachFor: prev?.coachFor ?? { studentId: 'mia', name: 'Mia' },
   };
@@ -297,20 +330,7 @@ function PreviewEditor({ service, initial, initiallySent }: { service: BlockServ
           : null
       }
       reports={reports}
-      her={
-        sent
-          ? {
-              at,
-              planUpdatedAt: null,
-              baseline: { sq3: { kg: 80 }, rhr: { bpm: 52 } },
-              retest: {},
-              lifts: [
-                { id: 'squat', name: 'Squat', e1rm: 90, working: 70, next: 72.5 },
-                { id: 'deadlift', name: 'Deadlift', e1rm: 110, working: null, next: null },
-              ],
-            }
-          : null
-      }
+      her={sent ? PREVIEW_HER(at) : null}
       logHref={() => '#'}
       save={save}
       onSave={() => {
@@ -318,6 +338,21 @@ function PreviewEditor({ service, initial, initiallySent }: { service: BlockServ
         draft.markSaved();
       }}
       onDone={() => {}}
+      // The copy lands in this browser's plans, opened in the real builder.
+      onCopy={(fromIndex, name) => {
+        const copy = blockToBuilder(draft.plan!, {
+          fromIndex,
+          name,
+          author: 'Preview coach',
+          her: sent ? PREVIEW_HER(at) : null,
+          today: todayIso(),
+          names: NAMES,
+          tr,
+          t: templateTr(),
+        });
+        const rec = upsertPlan({ id: newPlanId(), athleteId: null, plan: copy, updatedAt: '' });
+        location.href = `${location.pathname}#/plan/${rec.id}`;
+      }}
     />
   );
 }

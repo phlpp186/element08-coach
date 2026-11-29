@@ -2,8 +2,8 @@
  * The block editor's dialogs: add an exercise to a session (into its list and
  * the workout the player runs, for this session or every session of its slot
  * from this week), add a session to a week (a copy of one of the plan's
- * sessions, or a blank one), and the notes and target effort of a session the
- * coach added.
+ * sessions, or a blank one), the notes and target effort of a session the
+ * coach added, and a copy of the block as a normal plan.
  */
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import {
@@ -26,9 +26,12 @@ import {
   type SessionInfo,
   type SessionMode,
   type FlatWeek,
+  type HerState,
   type SetsItem,
+  flatWeeks,
 } from '../../lib/appBlock';
-import { DAY_LABELS } from '../../lib/e08plan';
+import { firstCopyWeek } from '../../lib/blockCopy';
+import { calendarFormat, DAY_LABELS, formatIso, todayIso } from '../../lib/e08plan';
 import { fill, useT } from '../../i18n';
 
 function Modal({ title, onClose, children }: { title: string; onClose: () => void; children: ReactNode }) {
@@ -485,6 +488,81 @@ export function AddSessionDialog({
         </button>
         <button disabled={!ok} onClick={add} className="pill pill-on btn-raised px-4 py-1.5 text-sm">
           {t('Add session')}
+        </button>
+      </div>
+    </Modal>
+  );
+}
+
+const WEEK_DATE_FMT = calendarFormat({ day: 'numeric', month: 'short' });
+
+/** Copy the block into a normal plan for the plan builder, from a week the
+ *  coach picks (lib/blockCopy says what changes on the way). */
+export function CopyPlanDialog({
+  plan,
+  her,
+  dirty,
+  onClose,
+  onMake,
+}: {
+  plan: BlockPlan;
+  her: HerState | null;
+  /** Unsaved changes here: the copy would not match the saved block. */
+  dirty: boolean;
+  onClose: () => void;
+  onMake: (fromIndex: number, name: string) => void;
+}) {
+  const t = useT();
+  const weeks = useMemo(() => flatWeeks(plan).filter((w) => !w.isTest && !!w.week.weekStart), [plan]);
+  const [from, setFrom] = useState(() => {
+    const i = firstCopyWeek(flatWeeks(plan), todayIso());
+    return weeks.some((w) => w.index === i) ? i : (weeks[0]?.index ?? 0);
+  });
+  const week = weeks.find((w) => w.index === from) ?? weeks[0];
+  const suggested = fill(t('{name}, from week {n}'), { name: (plan.name ?? '').trim() || t('Plan'), n: week?.number ?? '' });
+  const [typed, setTyped] = useState<string | null>(null);
+  const name = typed ?? suggested;
+  const ok = !!week && !!name.trim() && !dirty;
+
+  return (
+    <Modal title={t('Copy to a normal plan')} onClose={onClose}>
+      <p className="text-sm text-textDim">
+        {t('A copy of this block from the week you pick, as a normal plan you edit in the plan builder. She keeps this block until you send her the copy.')}
+      </p>
+      <ul className="list-disc space-y-1 pl-5 text-sm text-textDim">
+        <li>
+          {her
+            ? fill(t('Her weights go in as kg, from the numbers her phone sent on {date}. From then on you raise them yourself.'), {
+                date: new Date(her.at).toLocaleDateString([], { day: 'numeric', month: 'short' }),
+              })
+            : t('Her phone has not sent her numbers yet, so the lifts keep their % e1RM: fill in the kg yourself.')}
+        </li>
+        <li>{t('Lifts, intervals and EQ become fitness programs she starts as before. A CO2 or O2 table is sized from her dry static.')}</li>
+        <li>{t('Optional water sessions and the daily mobility list go in each week’s notes.')}</li>
+        <li>{t('The weeks before stay on this block, with her reports.')}</li>
+      </ul>
+      <label className="block">
+        <span className={lbl}>{t('From week')}</span>
+        <select className="field" value={from} onChange={(e) => setFrom(Number(e.target.value))}>
+          {weeks.map((w) => (
+            <option key={w.index} value={w.index}>
+              {fill(t('Week {n}'), { n: w.number })} · {formatIso(WEEK_DATE_FMT, w.week.weekStart)}
+            </option>
+          ))}
+        </select>
+      </label>
+      <label className="block">
+        <span className={lbl}>{t('Name')}</span>
+        <input className="field" value={name} onChange={(e) => setTyped(e.target.value)} />
+      </label>
+      <p className="text-xs text-textDim">{t('Then send it to her from the plan, and take this block off her on her page.')}</p>
+      {dirty && <p className="text-sm text-amber">{t('Save your changes first: the copy is made from the saved block.')}</p>}
+      <div className="flex justify-end gap-2">
+        <button onClick={onClose} className="pill px-3 py-1.5 text-sm">
+          {t('Cancel')}
+        </button>
+        <button disabled={!ok} onClick={() => week && onMake(week.index, name.trim())} className="pill pill-on btn-raised px-4 py-1.5 text-sm">
+          {t('Make the plan')}
         </button>
       </div>
     </Modal>
