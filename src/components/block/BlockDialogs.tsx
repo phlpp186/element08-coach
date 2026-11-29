@@ -532,7 +532,7 @@ export function CopyPlanDialog({
       <ul className="list-disc space-y-1 pl-5 text-sm text-textDim">
         <li>
           {her
-            ? fill(t('Her weights go in as kg, from the numbers her phone sent on {date}. From then on you raise them yourself.'), {
+            ? fill(t('Her weights go in as kg, from the numbers her phone sent on {date}. Lifts set by % get ↑ auto: her phone raises them from her logs, except in deload weeks.'), {
                 date: new Date(her.at).toLocaleDateString([], { day: 'numeric', month: 'short' }),
               })
             : t('Her phone has not sent her numbers yet, so the lifts keep their % e1RM: fill in the kg yourself.')}

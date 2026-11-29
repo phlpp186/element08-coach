@@ -1198,7 +1198,7 @@
   "5 s longer each round": "5 s más cada ronda",
   "Copy to a normal plan": "Copiar como plan normal",
   "A copy of this block from the week you pick, as a normal plan you edit in the plan builder. She keeps this block until you send her the copy.": "Una copia de este bloque desde la semana que elijas, como un plan normal que editas en el creador de planes. Ella conserva este bloque hasta que le envíes la copia.",
-  "Her weights go in as kg, from the numbers her phone sent on {date}. From then on you raise them yourself.": "Sus pesos entran en kg, según los números que envió su móvil el {date}. A partir de ahí los subes tú.",
+  "Her weights go in as kg, from the numbers her phone sent on {date}. Lifts set by % get ↑ auto: her phone raises them from her logs, except in deload weeks.": "Sus pesos entran en kg, según los números que envió su móvil el {date}. Los ejercicios en % llevan ↑ auto: su móvil los sube según sus registros, salvo en semanas de descarga.",
   "Her phone has not sent her numbers yet, so the lifts keep their % e1RM: fill in the kg yourself.": "Su móvil aún no ha enviado sus números, así que los ejercicios mantienen su % e1RM: pon tú los kg.",
   "Lifts, intervals and EQ become fitness programs she starts as before. A CO2 or O2 table is sized from her dry static.": "Fuerza, intervalos y EQ pasan a ser programas de fitness que ella inicia como antes. Una tabla CO2 u O2 se calcula con su estática en seco.",
   "Optional water sessions and the daily mobility list go in each week’s notes.": "Las sesiones de agua opcionales y la lista diaria de movilidad van en las notas de cada semana.",

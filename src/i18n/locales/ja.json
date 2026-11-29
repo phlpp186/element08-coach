@@ -1198,7 +1198,7 @@
   "5 s longer each round": "毎ラウンド 5 秒長く",
   "Copy to a normal plan": "通常のプランとしてコピー",
   "A copy of this block from the week you pick, as a normal plan you edit in the plan builder. She keeps this block until you send her the copy.": "選んだ週からこのブロックをコピーし、プランビルダーで編集する通常のプランにします。コピーを送るまで、彼女はこのブロックを使い続けます。",
-  "Her weights go in as kg, from the numbers her phone sent on {date}. From then on you raise them yourself.": "彼女の重量は、{date}にスマホが送った数値からkgで入ります。その後はあなたが上げてください。",
+  "Her weights go in as kg, from the numbers her phone sent on {date}. Lifts set by % get ↑ auto: her phone raises them from her logs, except in deload weeks.": "彼女の重量は、{date}にスマホが送った数値からkgで入ります。%で決めた種目は ↑ 自動になり、ディロード週以外は記録に合わせてスマホが上げます。",
   "Her phone has not sent her numbers yet, so the lifts keep their % e1RM: fill in the kg yourself.": "彼女のスマホがまだ数値を送っていないため、種目は% e1RMのままです。kgはご自身で入れてください。",
   "Lifts, intervals and EQ become fitness programs she starts as before. A CO2 or O2 table is sized from her dry static.": "筋トレ、インターバル、EQは、彼女がこれまで通り開始するフィットネスプログラムになります。CO2・O2テーブルは彼女のドライスタティックから決まります。",
   "Optional water sessions and the daily mobility list go in each week’s notes.": "任意の水中セッションと毎日のモビリティは、各週のメモに入ります。",

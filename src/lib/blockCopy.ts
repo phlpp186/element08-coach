@@ -11,8 +11,11 @@
  *   session asks for. From then on the coach raises the weights.
  * - Zone and sprint-power lines get her bpm, watts or split.
  * - A block workout becomes a fitness program (one part per exercise, its
- *   sets as rounds) so she still presses Start; the program has no weight
- *   field, so the lines with their weights go in the session's notes.
+ *   sets as rounds) so she still presses Start, the lines with their weights
+ *   in the session's notes. Its "% e1RM" lifts get her kg as start weight and
+ *   "↑ auto" at her plan's weight step (Philipp, 2026-11-29), so her phone
+ *   keeps raising them from her logs, except in a deload week; the other
+ *   lifts stay at her last weight.
  * - A CO2 or O2 table is sized from her dry static, as her phone sizes it.
  * - Optional "any day" sessions and the daily list go in the week's notes;
  *   an "any day" session that is not optional keeps its day.
@@ -51,7 +54,7 @@ import {
 import type { Tr } from './coachTemplates/deliver';
 import type { TrainingBlock } from './coachTemplates/deps';
 import { isCoachExercise } from './coachTemplates/exercises';
-import type { ProgramItem, TemplateBlock } from './coachTemplates/model';
+import { AUTO_STEPS, DEFAULT_AUTO_STEP, type ProgramItem, type TemplateBlock } from './coachTemplates/model';
 import { withBuilderParts } from './coachTemplates/portal';
 
 type Obj = Record<string, unknown>;
@@ -175,6 +178,13 @@ interface Ctx {
   started: Set<string>;
   /** Lifts a copied "% e1RM" line loads. */
   used: Set<string>;
+  /** The kg each "% e1RM" lift of the session being copied asks for. */
+  kgs: Map<string, [number, number]>;
+  /** "↑ auto" step: her plan's smallest weight jump. */
+  step: number;
+  /** The week being copied is a deload: its lifts keep her last weight,
+   *  as the block keeps them (the app's planLoads). */
+  deload: boolean;
   names: Record<string, string>;
   tr: (s: string) => string;
 }
@@ -193,6 +203,7 @@ function lineWithNumbers(line: BlockExercise, date: string, ctx: Ctx): string {
       ctx.started.add(e1rm.ex);
       if (lift.next != null) band = [lift.next, lift.next];
     }
+    ctx.kgs.set(e1rm.ex, band);
     const pct = `${e1rm.pct[0]}-${e1rm.pct[1]}% e1RM`;
     return text.includes(pct) ? text.replace(pct, `${kgText(band)} (${pct})`) : `${text} (${kgText(band)})`;
   }
@@ -218,6 +229,8 @@ interface WorkoutItem {
   sec?: number;
   m?: number;
   restSec?: number;
+  /** Set on a "% e1RM" lift. */
+  pct?: unknown;
 }
 
 interface Segment {
@@ -269,7 +282,19 @@ function programItem(it: WorkoutItem, ctx: Ctx): ProgramItem {
   if (it.measure === 'distance') return { name: `${name} ${fmtKg(pos(it.m) ?? 0)} m`, workSec: 0, reps: 1, restSec, ...listed };
   const reps = Math.max(1, Math.round(pos(it.reps) ?? 1));
   const high = pos(it.repsHigh);
-  return { name, workSec: 0, reps, ...(high != null && high > reps ? { repsHigh: Math.round(high) } : {}), restSec, ...listed };
+  const kg = ctx.kgs.get(id);
+  const lift = Array.isArray(it.pct)
+    ? { ...(kg ? { startKg: kg[0] } : {}), ...(ctx.deload ? {} : { autoStep: ctx.step }) }
+    : {};
+  return {
+    name,
+    workSec: 0,
+    reps,
+    ...(high != null && high > reps ? { repsHigh: Math.round(high) } : {}),
+    restSec,
+    ...listed,
+    ...lift,
+  };
 }
 
 /** The workout as program parts: each exercise its own part with its sets as
@@ -358,6 +383,7 @@ const joinText = (...parts: (string | undefined | null)[]) =>
 const notesOf = (s: BlockSession) => (typeof s.sessionNotes === 'string' ? s.sessionNotes : '');
 
 function copySession(s: BlockSession, date: string, ctx: Ctx, opts: CopyOptions): BuilderSession {
+  ctx.kgs.clear();
   const lines = (s.exercises ?? []).map((e) => lineWithNumbers(e, date, ctx));
   const own = (s.label ?? '').trim();
   const label = s.optional && own ? fill(ctx.tr('{label} (optional)'), { label: own }) : own;
@@ -414,6 +440,7 @@ function copyWeekOf(w: FlatWeek, ctx: Ctx, opts: CopyOptions, daily: string): Bu
   const all = [...(week.plannedSessions ?? [])].sort(
     (a, b) => (a.dayOfWeek ?? 0) - (b.dayOfWeek ?? 0),
   );
+  ctx.deload = week.flag === 'deload';
   const optional = all.filter((s) => isUnplaced(s) && s.optional);
   const sessions = all
     .filter((s) => !(isUnplaced(s) && s.optional))
@@ -465,7 +492,18 @@ function numbersLine(her: HerState | null, n: HerNumbers, used: Set<string>, tr:
  *  phases), with fresh ids: a separate plan to her phone and the library. */
 export function blockToBuilder(plan: BlockPlan, opts: CopyOptions): BuilderPlan {
   const numbers = opts.her ? herNumbers(opts.her, plan.tests ?? []) : NO_NUMBERS;
-  const ctx: Ctx = { numbers, today: opts.today, started: new Set(), used: new Set(), names: opts.names ?? {}, tr: opts.tr };
+  const kgStep = plan.source?.kgStep;
+  const ctx: Ctx = {
+    numbers,
+    today: opts.today,
+    started: new Set(),
+    used: new Set(),
+    kgs: new Map(),
+    step: typeof kgStep === 'number' && AUTO_STEPS.includes(kgStep) ? kgStep : DEFAULT_AUTO_STEP,
+    deload: false,
+    names: opts.names ?? {},
+    tr: opts.tr,
+  };
   const daily = dailyText(plan, opts.tr);
   const phases: BuilderPhase[] = [];
   let first: FlatWeek | null = null;

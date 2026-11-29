@@ -270,6 +270,29 @@ describe('block to a normal plan', () => {
     expect(s.exercises.every((e) => e.run === 'program')).toBe(true);
   });
 
+  it('starts her "% e1RM" lifts at her kg with "↑ auto" on, the others at her last weight', () => {
+    const items = (p: ReturnType<typeof blockToBuilder>, label: string, i: number) =>
+      (sessionsOf(p).filter((s) => s.label === label)[i].app?.workout as unknown as {
+        blocks: { items?: Record<string, unknown>[]; moves?: Record<string, unknown>[] }[];
+      }).blocks.map((b) => (b.items ?? b.moves)![0]);
+    const p = blockToBuilder(plan, opts());
+    const [w4squat, carry, plank] = items(p, 'Strength A', 0);
+    // Week 4 is a deload: her next weight, held. Week 5: her e1RM's band
+    // (low end), going up.
+    expect(w4squat).toMatchObject({ id: 'back-squat', startKg: 62.5 });
+    expect(w4squat).not.toHaveProperty('autoStep');
+    expect(items(p, 'Strength A', 1)[0]).toMatchObject({ startKg: 65, autoStep: 2.5 });
+    expect(carry).not.toHaveProperty('autoStep');
+    expect(plank).not.toHaveProperty('autoStep');
+    // Her plan's weight jump is the step.
+    const small = blockToBuilder({ ...plan, source: { id: 'toy-block', kgStep: 1.25 } }, opts());
+    expect(items(small, 'Strength A', 1)[0]).toMatchObject({ autoStep: 1.25 });
+    // No numbers from her phone: "↑ auto" on, no start weight.
+    const bare = items(blockToBuilder(plan, opts({ her: null })), 'Strength A', 1)[0];
+    expect(bare).toMatchObject({ autoStep: 2.5 });
+    expect(bare).not.toHaveProperty('startKg');
+  });
+
   it('names timed segments with her targets', () => {
     const s = sessionsOf(blockToBuilder(plan, opts())).find((x) => x.label === 'Intervals')!;
     const moves = ((s.app?.workout as unknown as { blocks: { moves: { name: string; sec: number }[] }[] }).blocks[0].moves).map(

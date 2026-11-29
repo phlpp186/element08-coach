@@ -1198,7 +1198,7 @@
   "5 s longer each round": "每輪延長 5 秒",
   "Copy to a normal plan": "複製為一般計畫",
   "A copy of this block from the week you pick, as a normal plan you edit in the plan builder. She keeps this block until you send her the copy.": "從你選的那一週起複製這個訓練區塊，作為一般計畫在計畫編輯器裡編輯。在你把副本傳送給她之前，她會繼續使用這個訓練區塊。",
-  "Her weights go in as kg, from the numbers her phone sent on {date}. From then on you raise them yourself.": "她的重量以公斤寫入，來自她手機在 {date} 傳送的數據。之後由你自己加重。",
+  "Her weights go in as kg, from the numbers her phone sent on {date}. Lifts set by % get ↑ auto: her phone raises them from her logs, except in deload weeks.": "她的重量以公斤寫入，來自她手機在 {date} 傳送的數據。依 % 設定的力量項目開啟 ↑ 自動：她的手機依她的紀錄加重，減量週除外。",
   "Her phone has not sent her numbers yet, so the lifts keep their % e1RM: fill in the kg yourself.": "她的手機還沒有傳送數據，所以力量項目保留 % e1RM：請你自己填寫公斤數。",
   "Lifts, intervals and EQ become fitness programs she starts as before. A CO2 or O2 table is sized from her dry static.": "力量、間歇和 EQ 會變成體能計畫，她照常開始。CO2 或 O2 表依她的乾式靜態計算。",
   "Optional water sessions and the daily mobility list go in each week’s notes.": "選擇性的水中訓練和每日活動度清單會寫進每週備註。",
