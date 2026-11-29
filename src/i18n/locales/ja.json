@@ -1225,5 +1225,7 @@
   "Start weight in kg, the first time she does it. Empty: she picks.": "開始重量（kg）、初回に使います。空欄なら彼女が選びます。",
   "↑ auto": "↑ 自動",
   "Step when a lift goes up": "重量を上げる幅",
-  "Green ↑ auto: the weight goes up by the step after a session at the top of the reps. Grey: her last weight.": "緑の ↑ 自動: 目標回数の上限まで届いたセッションの後、重量が上がります。グレー: 彼女の前回の重量。"
+  "Green ↑ auto: the weight goes up by the step after a session at the top of the reps. Grey: her last weight.": "緑の ↑ 自動: 目標回数の上限まで届いたセッションの後、重量が上がります。グレー: 彼女の前回の重量。",
+  "Starts on": "開始日",
+  "Every session moves by the same number of days, so the days between sessions stay the same.": "すべてのセッションが同じ日数だけずれるので、セッション同士の間隔は変わりません。"
 }

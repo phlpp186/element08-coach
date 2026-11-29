@@ -26,6 +26,7 @@ import {
   addedAsBuilder,
   flatPhases,
   isUnplaced,
+  type FlatPhase,
   linesLocked,
   modeOf,
   type BlockExercise,
@@ -39,6 +40,8 @@ import {
 import {
   addDays,
   DEFAULT_INTENSITY,
+  dowOf,
+  mondayOf,
   emptyDay,
   emptyWeek,
   MESO_TYPES,
@@ -362,6 +365,8 @@ export function tableParts(dryRun: unknown, staticSec: number | null): TemplateB
 export interface CopyOptions {
   /** Position (0-based) of the first week to copy. */
   fromIndex: number;
+  /** The day the copy starts, any weekday; absent = that week's Monday. */
+  startDate?: string;
   name: string;
   author: string;
   her: HerState | null;
@@ -435,34 +440,81 @@ function dailyText(plan: BlockPlan, tr: (s: string) => string): string {
     .join('\n\n');
 }
 
-function copyWeekOf(w: FlatWeek, ctx: Ctx, opts: CopyOptions, daily: string): BuilderWeek {
+/** One block week as copied: its sessions with the date each now falls on,
+ *  and what the week says (focus, intensity, notes). */
+interface CopiedWeek {
+  phase: FlatPhase;
+  /** The day the week now starts on (its Monday, moved by the offset). */
+  firstDay: string;
+  info: Pick<BuilderWeek, 'focus' | 'intensity' | 'notes'>;
+  sessions: { date: string; session: BuilderSession }[];
+}
+
+function copyWeekOf(w: FlatWeek, phase: FlatPhase, offset: number, ctx: Ctx, opts: CopyOptions, daily: string): CopiedWeek {
   const week: BlockWeek = w.week;
   const all = [...(week.plannedSessions ?? [])].sort(
     (a, b) => (a.dayOfWeek ?? 0) - (b.dayOfWeek ?? 0),
   );
   ctx.deload = week.flag === 'deload';
+  const firstDay = addDays(week.weekStart, offset);
   const optional = all.filter((s) => isUnplaced(s) && s.optional);
   const sessions = all
     .filter((s) => !(isUnplaced(s) && s.optional))
-    .map((s) => copySession(s, addDays(week.weekStart, s.dayOfWeek ?? 0), ctx, opts));
+    .map((s) => {
+      const date = addDays(firstDay, s.dayOfWeek ?? 0);
+      return { date, session: copySession(s, date, ctx, opts) };
+    });
   const optNotes = [...new Set(optional.map(notesOf).map((n) => n.trim()).filter(Boolean))];
   const optText = joinText(
     bulletList(
       ctx.tr('Optional this week, on a day that suits you:'),
       optional.map((s) => {
-        const what = (s.exercises ?? []).map((e) => lineWithNumbers(e, week.weekStart, ctx)).join('; ');
+        const what = (s.exercises ?? []).map((e) => lineWithNumbers(e, firstDay, ctx)).join('; ');
         return what ? `${(s.label ?? '').trim()}: ${what}` : (s.label ?? '').trim();
       }),
     ),
     optNotes.join('\n'),
   );
   return {
-    ...emptyWeek(),
-    focus: typeof week.focus === 'string' ? week.focus : '',
-    intensity: normIntensity(week.intensity) ?? DEFAULT_INTENSITY,
-    notes: joinText(typeof week.notes === 'string' ? week.notes : '', daily, optText),
+    phase,
+    firstDay,
+    info: {
+      focus: typeof week.focus === 'string' ? week.focus : '',
+      intensity: normIntensity(week.intensity) ?? DEFAULT_INTENSITY,
+      notes: joinText(typeof week.notes === 'string' ? week.notes : '', daily, optText),
+    },
     sessions,
   };
+}
+
+const dayMs = 24 * 3600 * 1000;
+const daysBetween = (from: string, to: string) =>
+  Math.round((Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)) / dayMs);
+
+/** The copied weeks laid on the calendar from `start`: a session sits in the
+ *  Monday-to-Sunday week its date falls in, on its weekday. With the start on
+ *  a Monday that is the block's own weeks; on another day each block week
+ *  spans two calendar weeks, and a calendar week takes the focus, notes and
+ *  phase of the block week that starts in it (the last one runs on). */
+function onCalendar(copied: CopiedWeek[], start: string): { phase: FlatPhase; week: BuilderWeek }[] {
+  const first = mondayOf(start);
+  const at = (date: string) => Math.floor(daysBetween(first, date) / 7);
+  const n = Math.max(0, ...copied.flatMap((c) => [at(c.firstDay), ...c.sessions.map((x) => at(x.date))])) + 1;
+  const owner: (CopiedWeek | undefined)[] = new Array(n).fill(undefined);
+  for (const c of copied) owner[at(c.firstDay)] = c;
+  for (let i = 0; i < n; i++) owner[i] ??= owner[i - 1] ?? copied[0];
+  const days: { date: string; session: BuilderSession }[][] = Array.from({ length: n }, () => []);
+  for (const c of copied) for (const x of c.sessions) days[at(x.date)].push(x);
+  return owner.map((c, i) => ({
+    phase: c!.phase,
+    week: {
+      ...emptyWeek(),
+      ...c!.info,
+      sessions: days[i]
+        .sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0))
+        .map((x) => ({ ...x.session, dayOfWeek: dowOf(x.date) })),
+    },
+  }));
 }
 
 /** The first week worth copying: the one today falls in, or the next one on
@@ -505,15 +557,32 @@ export function blockToBuilder(plan: BlockPlan, opts: CopyOptions): BuilderPlan 
     tr: opts.tr,
   };
   const daily = dailyText(plan, opts.tr);
-  const phases: BuilderPhase[] = [];
+  const copied: CopiedWeek[] = [];
   let first: FlatWeek | null = null;
+  let offset = 0;
   for (const ph of flatPhases(plan)) {
-    const weeks = ph.weeks.filter((w) => w.index >= opts.fromIndex);
-    if (!weeks.length) continue;
-    first ??= weeks[0];
-    const type: MesoType = MESO_TYPES.includes(ph.type as MesoType) ? (ph.type as MesoType) : 'base';
-    phases.push({ id: uid('phase'), name: ph.name, type, weeks: weeks.map((w) => copyWeekOf(w, ctx, opts, daily)) });
+    for (const w of ph.weeks) {
+      if (w.index < opts.fromIndex) continue;
+      if (!first) {
+        first = w;
+        // Any day: every session moves by the same number of days, so the
+        // days between sessions stay as the block has them.
+        offset = opts.startDate ? daysBetween(w.week.weekStart, opts.startDate) : 0;
+      }
+      copied.push(copyWeekOf(w, ph, offset, ctx, opts, daily));
+    }
   }
+  const startDate = first ? addDays(first.week.weekStart, offset) : opts.today;
+  const phases: BuilderPhase[] = [];
+  for (const { phase, week } of copied.length ? onCalendar(copied, startDate) : []) {
+    const last = phases[phases.length - 1];
+    if (last && last.id === `copy-${phase.index}`) last.weeks.push(week);
+    else {
+      const type: MesoType = MESO_TYPES.includes(phase.type as MesoType) ? (phase.type as MesoType) : 'base';
+      phases.push({ id: `copy-${phase.index}`, name: phase.name, type, weeks: [week] });
+    }
+  }
+  for (const ph of phases) ph.id = uid('phase');
   const herLine = numbersLine(opts.her, numbers, ctx.used, opts.tr);
   const at = opts.her?.at ? opts.her.at.slice(0, 10) : '';
   return normalizePlan({
@@ -525,7 +594,7 @@ export function blockToBuilder(plan: BlockPlan, opts: CopyOptions): BuilderPlan 
     ),
     mode: 'general',
     kind: 'season',
-    startDate: first?.week.weekStart ?? opts.today,
+    startDate,
     competitionDate: '',
     structure: 'weeks',
     weeks: [emptyWeek()],

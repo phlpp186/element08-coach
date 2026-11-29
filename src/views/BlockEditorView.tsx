@@ -200,11 +200,12 @@ export function BlockEditorView({ cloudPlanId }: { cloudPlanId: string }) {
 
   // A normal plan of the block, saved to the library and opened in the
   // builder; she keeps the block until the coach sends her the copy.
-  const doCopy = (fromIndex: number, name: string) => {
+  const doCopy = (fromIndex: number, name: string, startDate: string) => {
     const p = draft.plan;
     if (!p) return;
     const copy = blockToBuilder(p, {
       fromIndex,
+      startDate,
       name,
       author: profile?.display_name ?? '',
       her,

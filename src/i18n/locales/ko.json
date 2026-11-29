@@ -1225,5 +1225,7 @@
   "Start weight in kg, the first time she does it. Empty: she picks.": "시작 무게(kg), 처음 할 때 적용돼요. 비워 두면 그녀가 정해요.",
   "↑ auto": "↑ 자동",
   "Step when a lift goes up": "무게를 올리는 폭",
-  "Green ↑ auto: the weight goes up by the step after a session at the top of the reps. Grey: her last weight.": "초록 ↑ 자동: 목표 횟수 상한에 도달한 세션 뒤에 무게가 그만큼 올라가요. 회색: 그녀의 지난번 무게."
+  "Green ↑ auto: the weight goes up by the step after a session at the top of the reps. Grey: her last weight.": "초록 ↑ 자동: 목표 횟수 상한에 도달한 세션 뒤에 무게가 그만큼 올라가요. 회색: 그녀의 지난번 무게.",
+  "Starts on": "시작일",
+  "Every session moves by the same number of days, so the days between sessions stay the same.": "모든 세션이 같은 날수만큼 옮겨져서 세션 사이 간격은 그대로예요."
 }

@@ -1225,5 +1225,7 @@
   "Start weight in kg, the first time she does it. Empty: she picks.": "起始重量（kg），她第一次做時使用。留空：由她自己選。",
   "↑ auto": "↑ 自動",
   "Step when a lift goes up": "加重幅度",
-  "Green ↑ auto: the weight goes up by the step after a session at the top of the reps. Grey: her last weight.": "綠色 ↑ 自動：一次訓練達到次數上限後，重量依幅度增加。灰色：沿用她上次的重量。"
+  "Green ↑ auto: the weight goes up by the step after a session at the top of the reps. Grey: her last weight.": "綠色 ↑ 自動：一次訓練達到次數上限後，重量依幅度增加。灰色：沿用她上次的重量。",
+  "Starts on": "開始日期",
+  "Every session moves by the same number of days, so the days between sessions stay the same.": "每次訓練都順延相同的天數，訓練之間的間隔保持不變。"
 }

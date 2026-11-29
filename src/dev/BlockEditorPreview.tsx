@@ -339,9 +339,10 @@ function PreviewEditor({ service, initial, initiallySent }: { service: BlockServ
       }}
       onDone={() => {}}
       // The copy lands in this browser's plans, opened in the real builder.
-      onCopy={(fromIndex, name) => {
+      onCopy={(fromIndex, name, startDate) => {
         const copy = blockToBuilder(draft.plan!, {
           fromIndex,
+          startDate,
           name,
           author: 'Preview coach',
           her: sent ? PREVIEW_HER(at) : null,

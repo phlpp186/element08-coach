@@ -351,6 +351,45 @@ describe('block to a normal plan', () => {
   });
 });
 
+describe('where the copy starts', () => {
+  it('can start at the test week, for a new athlete', () => {
+    const p = blockToBuilder(plan, opts({ fromIndex: 0, her: null }));
+    expect(p.startDate).toBe('2026-11-02');
+    expect(p.phases.map((ph) => [ph.name, ph.weeks.length])).toEqual([
+      ['Test week', 1],
+      ['Phase 1: Base', 3],
+      ['Phase 2: Build', 2],
+    ]);
+    expect(p.description).toContain('week 0.');
+  });
+
+  it('starts on any day: every session moves by the same number of days', () => {
+    // Week 4 starts Monday 30 Nov; start it on Thursday 3 Dec instead.
+    const p = blockToBuilder(plan, opts({ startDate: '2026-12-03' }));
+    expect(p.startDate).toBe('2026-12-03');
+    const weeks = p.phases.flatMap((ph) => ph.weeks);
+    const days = weeks.map((w) => w.sessions.map((x) => `${x.dayOfWeek} ${x.label}`));
+    expect(days).toEqual([
+      // Mon, Tue, Wed of week 4 -> Thu, Fri, Sat.
+      ['3 Strength A', '4 Intervals', '5 Morning: CO2 table'],
+      // Week 4's Sunday -> Wednesday; week 5's Monday -> Thursday.
+      ['2 Dry static', '3 Strength A'],
+      // Week 5's Friday -> Monday.
+      ['0 Strength A'],
+    ]);
+    // A calendar week takes the block week that starts in it; the last runs on.
+    expect(weeks.map((w) => w.focus)).toEqual(['Week 4 focus', 'Week 5 focus', 'Week 5 focus']);
+    // Her next weight still goes on her first squat after today.
+    expect(weeks[0].sessions[0].body).toContain('62.5 kg (75-80% e1RM)');
+  });
+
+  it('can start before the week\'s Monday too', () => {
+    const p = blockToBuilder(plan, opts({ startDate: '2026-11-28' }));
+    const first = p.phases[0].weeks[0].sessions[0];
+    expect([p.startDate, first.dayOfWeek, first.label]).toEqual(['2026-11-28', 5, 'Strength A']);
+  });
+});
+
 describe('table parts', () => {
   it('builds an O2 table rising from 50 to 80 % of the static', () => {
     const parts = tableParts('o2', 200)!;

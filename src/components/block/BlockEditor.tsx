@@ -151,7 +151,7 @@ export function BlockEditor({
   onSave: () => void;
   onDone: () => void;
   /** Make a normal plan of the block from this week (lib/blockCopy). */
-  onCopy?: (fromIndex: number, name: string) => void;
+  onCopy?: (fromIndex: number, name: string, startDate: string) => void;
 }) {
   const t = useT();
   const plan = draft.plan!;
@@ -303,9 +303,9 @@ export function BlockEditor({
           her={her}
           dirty={draft.dirty}
           onClose={() => setCopying(false)}
-          onMake={(fromIndex, name) => {
+          onMake={(fromIndex, name, startDate) => {
             setCopying(false);
-            onCopy(fromIndex, name);
+            onCopy(fromIndex, name, startDate);
           }}
         />
       )}

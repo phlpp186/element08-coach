@@ -510,10 +510,11 @@ export function CopyPlanDialog({
   /** Unsaved changes here: the copy would not match the saved block. */
   dirty: boolean;
   onClose: () => void;
-  onMake: (fromIndex: number, name: string) => void;
+  onMake: (fromIndex: number, name: string, startDate: string) => void;
 }) {
   const t = useT();
-  const weeks = useMemo(() => flatWeeks(plan).filter((w) => !w.isTest && !!w.week.weekStart), [plan]);
+  // The test week too: a new athlete starts with it.
+  const weeks = useMemo(() => flatWeeks(plan).filter((w) => !!w.week.weekStart), [plan]);
   const [from, setFrom] = useState(() => {
     const i = firstCopyWeek(flatWeeks(plan), todayIso());
     return weeks.some((w) => w.index === i) ? i : (weeks[0]?.index ?? 0);
@@ -522,7 +523,12 @@ export function CopyPlanDialog({
   const suggested = fill(t('{name}, from week {n}'), { name: (plan.name ?? '').trim() || t('Plan'), n: week?.number ?? '' });
   const [typed, setTyped] = useState<string | null>(null);
   const name = typed ?? suggested;
-  const ok = !!week && !!name.trim() && !dirty;
+  // Any day (Philipp, 2026-11-29): the block's weeks start on a Monday, the
+  // copy moves every session by the same number of days.
+  const [startTyped, setStartTyped] = useState<string | null>(null);
+  const startDate = startTyped ?? week?.week.weekStart ?? '';
+  const moved = !!week && startDate !== week.week.weekStart;
+  const ok = !!week && !!name.trim() && /^\d{4}-\d{2}-\d{2}$/.test(startDate) && !dirty;
 
   return (
     <Modal title={t('Copy to a normal plan')} onClose={onClose}>
@@ -543,13 +549,29 @@ export function CopyPlanDialog({
       </ul>
       <label className="block">
         <span className={lbl}>{t('From week')}</span>
-        <select className="field" value={from} onChange={(e) => setFrom(Number(e.target.value))}>
+        <select
+          className="field"
+          value={from}
+          onChange={(e) => {
+            setFrom(Number(e.target.value));
+            setStartTyped(null);
+          }}
+        >
           {weeks.map((w) => (
             <option key={w.index} value={w.index}>
-              {fill(t('Week {n}'), { n: w.number })} · {formatIso(WEEK_DATE_FMT, w.week.weekStart)}
+              {w.isTest ? t('Test week') : fill(t('Week {n}'), { n: w.number })} · {formatIso(WEEK_DATE_FMT, w.week.weekStart)}
             </option>
           ))}
         </select>
+      </label>
+      <label className="block">
+        <span className={lbl}>{t('Starts on')}</span>
+        <input type="date" className="field" value={startDate} onChange={(e) => setStartTyped(e.target.value)} />
+        {moved && (
+          <span className="mt-1 block text-xs text-textDim">
+            {t('Every session moves by the same number of days, so the days between sessions stay the same.')}
+          </span>
+        )}
       </label>
       <label className="block">
         <span className={lbl}>{t('Name')}</span>
@@ -561,7 +583,7 @@ export function CopyPlanDialog({
         <button onClick={onClose} className="pill px-3 py-1.5 text-sm">
           {t('Cancel')}
         </button>
-        <button disabled={!ok} onClick={() => week && onMake(week.index, name.trim())} className="pill pill-on btn-raised px-4 py-1.5 text-sm">
+        <button disabled={!ok} onClick={() => week && onMake(week.index, name.trim(), startDate)} className="pill pill-on btn-raised px-4 py-1.5 text-sm">
           {t('Make the plan')}
         </button>
       </div>

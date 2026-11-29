@@ -1225,5 +1225,7 @@
   "Start weight in kg, the first time she does it. Empty: she picks.": "Peso inicial en kg, la primera vez. Vacío: lo elige ella.",
   "↑ auto": "↑ auto",
   "Step when a lift goes up": "Paso cuando sube un peso",
-  "Green ↑ auto: the weight goes up by the step after a session at the top of the reps. Grey: her last weight.": "↑ auto en verde: el peso sube el paso tras una sesión en el tope de repeticiones. Gris: su último peso."
+  "Green ↑ auto: the weight goes up by the step after a session at the top of the reps. Grey: her last weight.": "↑ auto en verde: el peso sube el paso tras una sesión en el tope de repeticiones. Gris: su último peso.",
+  "Starts on": "Empieza el",
+  "Every session moves by the same number of days, so the days between sessions stay the same.": "Cada sesión se mueve el mismo número de días, así que los días entre sesiones no cambian."
 }
