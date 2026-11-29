@@ -1,12 +1,16 @@
 import { describe, expect, it } from 'vitest';
 import {
+  arrangementEnd,
   billingCsv,
   buildAthleteBilling,
   buildLedger,
   cellFor,
+  ledgerTotals,
+  monthsBetween,
   monthWindow,
   overdueMonths,
   periodTotals,
+  planHorizon,
   type BillingTerms,
   type PaymentRow,
 } from '../billing';
@@ -71,5 +75,78 @@ describe('billingCsv', () => {
       'Marco,2026-07,90.00,EUR,2026-07-15,paid,2026-07-20',
       'Marco,2026-08,90.00,EUR,2026-08-15,open,',
     ]);
+  });
+});
+
+// 2026-11-29: Jinseul's fee runs "Until" 1 Jan 2027 but the row said "Ended"
+// and the grid stopped at November. A future end date is still live, and the
+// months up to it are planned.
+describe('a fee with an end date still ahead', () => {
+  const NOW = '2026-11-29';
+  const jinseul: BillingTerms = { studentId: 'j', amountCents: 8000, currency: 'EUR', dueDay: 1, startedOn: '2026-11-01', endedOn: '2027-01-01' };
+  const done: BillingTerms = { studentId: 'd', amountCents: 10000, currency: 'EUR', dueDay: 1, startedOn: '2026-06-01', endedOn: '2026-09-30' };
+  const open: BillingTerms = { studentId: 'o', amountCents: 9000, currency: 'EUR', dueDay: 1, startedOn: '2026-10-01', endedOn: null };
+
+  it('is "until", not "ended", and the end day itself is still coached', () => {
+    expect(arrangementEnd(jinseul, NOW)).toBe('until');
+    expect(arrangementEnd(jinseul, '2027-01-01')).toBe('until');
+    expect(arrangementEnd(jinseul, '2027-01-02')).toBe('ended');
+    expect(arrangementEnd(done, NOW)).toBe('ended');
+    expect(arrangementEnd(open, NOW)).toBe('open');
+  });
+
+  it('sets the horizon at the latest end month still ahead, capped', () => {
+    expect(planHorizon([jinseul, done, open], NOW)).toBe('2027-01-01');
+    expect(planHorizon([done, open], NOW)).toBe('2026-11-01');
+    expect(planHorizon([{ ...jinseul, endedOn: '2030-05-01' }], NOW, 12)).toBe('2027-11-01');
+    expect(monthsBetween('2026-11-01', '2027-01-01')).toBe(2);
+    expect(monthsBetween('2026-11-01', '2026-11-01')).toBe(0);
+  });
+
+  it('lists the months up to the end as planned, owing nothing yet', () => {
+    const b = buildAthleteBilling(jinseul, [], NOW, '2027-01-01');
+    expect(b.months.map((m) => [m.period, m.planned])).toEqual([
+      ['2026-11-01', false],
+      ['2026-12-01', true],
+      ['2027-01-01', true],
+    ]);
+    expect(cellFor(b, '2026-11-01').state).toBe('overdue');
+    expect(cellFor(b, '2026-12-01').state).toBe('planned');
+    expect(cellFor(b, '2027-01-01').state).toBe('planned');
+    expect(cellFor(b, '2027-02-01').state).toBe('none');
+    expect(b.overdueCents).toBe(8000);
+    expect(b.overdueCount).toBe(1);
+  });
+
+  it('shows open-ended fees as planned up to the horizon, and nothing past it without one', () => {
+    const b = buildAthleteBilling(open, [], NOW, '2027-01-01');
+    expect(cellFor(b, '2027-01-01').state).toBe('planned');
+    expect(cellFor(b, '2027-02-01').state).toBe('none');
+    const plain = buildAthleteBilling(open, [], NOW);
+    expect(plain.months.map((m) => m.period)).toEqual(['2026-10-01', '2026-11-01']);
+  });
+
+  it('can be paid in advance, and only paid planned months reach the CSV', () => {
+    const prepaid = [pay('j', '2026-12-01', '2026-11-29', 8000)];
+    const ledger = buildLedger([jinseul], prepaid, NOW, '2027-01-01');
+    expect(cellFor(ledger[0], '2026-12-01').state).toBe('paid');
+    expect(periodTotals(ledger, ['2026-12-01', '2027-01-01'])).toEqual([
+      { owedCents: 8000, paidCents: 8000 },
+      { owedCents: 8000, paidCents: 0 },
+    ]);
+    const lines = billingCsv(ledger, () => 'Jinseul').trim().split('\n');
+    expect(lines.slice(1).map((l) => l.split(',').slice(1, 2)[0])).toEqual(['2026-11', '2026-12']);
+  });
+
+  it('keeps the totals and the next due date right', () => {
+    const ledger = buildLedger([jinseul, done], [], NOW, '2027-01-01');
+    expect(ledgerTotals(ledger, NOW).monthCents).toBe(8000);
+    const paidUp = buildAthleteBilling(
+      jinseul,
+      ['2026-11-01', '2026-12-01', '2027-01-01'].map((p) => pay('j', p, '2026-11-29', 8000)),
+      NOW,
+      '2027-01-01',
+    );
+    expect(paidUp.nextDueOn).toBeNull();
   });
 });

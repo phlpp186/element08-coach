@@ -1230,5 +1230,7 @@
   "A normal plan can start on any day; an app block starts on a Monday.": "通常のプランはどの曜日からでも始められます。アプリのブロックは月曜に始まります。",
   "As a normal plan it opens in the plan builder, from the test week, on the day you picked. Nothing reaches her until you assign it.": "通常のプランとして、テスト週から選んだ日に始まる形でプランビルダーで開きます。割り当てるまで彼女には何も届きません。",
   "Create as a normal plan": "通常のプランとして作成",
-  "The app block buttons need a Monday.": "アプリのブロックのボタンには月曜日が必要です。"
+  "The app block buttons need a Monday.": "アプリのブロックのボタンには月曜日が必要です。",
+  "until {month}": "{month}まで",
+  "Planned": "予定"
 }

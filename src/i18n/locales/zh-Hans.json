@@ -1230,5 +1230,7 @@
   "A normal plan can start on any day; an app block starts on a Monday.": "普通计划可以从任意一天开始；App 训练块从周一开始。",
   "As a normal plan it opens in the plan builder, from the test week, on the day you picked. Nothing reaches her until you assign it.": "作为普通计划，它会在计划编辑器中打开，从测试周开始，起始日为你选的那天。在你分配给她之前，她不会收到任何内容。",
   "Create as a normal plan": "创建为普通计划",
-  "The app block buttons need a Monday.": "App 训练块的按钮需要选周一。"
+  "The app block buttons need a Monday.": "App 训练块的按钮需要选周一。",
+  "until {month}": "至 {month}",
+  "Planned": "计划中"
 }

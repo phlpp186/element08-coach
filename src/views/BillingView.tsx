@@ -11,6 +11,10 @@
  * billed; clicking it ticks the month paid or undoes it. Late athletes get a
  * "Copy reminder" with a friendly message to paste anywhere, and the whole
  * ledger exports as CSV. Rows stay sorted worst-first (see buildLedger).
+ *
+ * The grid also runs ahead to the latest "Until" date (2026-11-29, Philipp:
+ * "show all the months where coaching is planned"): months after this one are
+ * planned, owe nothing yet, and can be ticked paid in advance.
  */
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { fill, useT } from '../i18n';
@@ -26,6 +30,7 @@ import {
 } from '../lib/supabase/coachBilling';
 import {
   addMonths,
+  arrangementEnd,
   billingCsv,
   buildLedger,
   cellFor,
@@ -33,9 +38,11 @@ import {
   ledgerTotals,
   monthKey,
   monthList,
+  monthsBetween,
   monthWindow,
   overdueMonths,
   periodTotals,
+  planHorizon,
   todayISO,
   type AthleteBilling,
   type BillingTerms,
@@ -181,23 +188,35 @@ export function BillingBody({
 }) {
   const t = useT();
   const [openId, setOpenId] = useState<string | null>(null);
-  const [end, setEnd] = useState(() => monthKey(today));
   const [busy, setBusy] = useState<string | null>(null);
   const [copied, setCopied] = useState<string | null>(null);
   const gridRef = useRef<HTMLElement>(null);
-  // On a narrow screen the grid scrolls sideways; start at the newest months.
+  const thisMonth = monthKey(today);
+  // The grid runs ahead to the latest "Until" month: WINDOW past months up to
+  // this one, then every planned month. Arrows page by WINDOW; until the coach
+  // pages, the window ends at the horizon.
+  const horizon = useMemo(() => planHorizon(terms, today), [terms, today]);
+  const width = WINDOW + monthsBetween(thisMonth, horizon);
+  const [picked, setEnd] = useState<string | null>(null);
+  const end = picked ?? horizon;
+  // On a narrow screen the grid scrolls sideways; start with this month at the
+  // right edge (the planned months follow), or at the newest when paged back.
   const hasRows = terms.length > 0;
   useEffect(() => {
     const el = gridRef.current;
-    if (el) el.scrollLeft = el.scrollWidth;
-  }, [hasRows, end]);
+    if (!el) return;
+    const cell = el.querySelector<HTMLElement>(`[data-month="${thisMonth}"]`);
+    el.scrollLeft = cell
+      ? el.scrollLeft + cell.getBoundingClientRect().right - el.getBoundingClientRect().right + 16
+      : el.scrollWidth;
+  }, [hasRows, end, thisMonth, width]);
 
   const nameOf = useCallback(
     (id: string) => athletes.find((a) => a.studentId === id)?.name || t('Athlete'),
     [athletes, t],
   );
 
-  const ledger = useMemo(() => buildLedger(terms, payments, today), [terms, payments, today]);
+  const ledger = useMemo(() => buildLedger(terms, payments, today, horizon), [terms, payments, today, horizon]);
   const totals = useMemo(() => ledgerTotals(ledger, today), [ledger, today]);
   // Currency is per-arrangement, but a mixed-currency total would be a lie, so
   // totals only show when the whole roster shares one.
@@ -205,8 +224,7 @@ export function BillingBody({
   const oneCurrency = currencies.size === 1 ? [...currencies][0] : null;
   const money = (cents: number) => (oneCurrency ? formatMoney(cents, oneCurrency) : '·');
 
-  const thisMonth = monthKey(today);
-  const periods = monthWindow(end, WINDOW);
+  const periods = monthWindow(end, width);
   const sums = periodTotals(ledger, periods);
   const [paidNow] = periodTotals(ledger, [thisMonth]);
   const earliest = terms.reduce((min, x) => (monthKey(x.startedOn) < min ? monthKey(x.startedOn) : min), thisMonth);
@@ -276,7 +294,13 @@ export function BillingBody({
     { label: t('Per month'), value: money(totals.monthCents), tone: 'var(--c-highlight)' },
   ];
 
-  const cols = { gridTemplateColumns: `9.5rem repeat(${WINDOW}, minmax(3.25rem, 1fr))` };
+  const cols = { gridTemplateColumns: `9.5rem repeat(${width}, minmax(3.25rem, 1fr))` };
+  const endNote = (x: BillingTerms) => {
+    const state = arrangementEnd(x, today);
+    if (state === 'ended') return t('Ended');
+    if (state === 'until') return fill(t('until {month}'), { month: monthLabel(monthKey(x.endedOn!), true) });
+    return '';
+  };
 
   return (
     <main className="mx-auto max-w-5xl px-5 py-6 space-y-6">
@@ -314,7 +338,7 @@ export function BillingBody({
       ) : (
         ledger.length > 0 && (
           <section ref={gridRef} className="board overflow-x-auto py-3 sm:py-4">
-            <div className="min-w-[34rem] space-y-1.5 px-3 sm:px-4">
+            <div className="space-y-1.5 px-3 sm:px-4" style={{ minWidth: `${Math.max(34, 11 + width * 3.65)}rem` }}>
               {/* Month header with the window arrows. */}
               <div className="grid items-center gap-1.5" style={cols}>
                 <div className={`${PIN} flex items-center gap-1 self-stretch`}>
@@ -327,8 +351,8 @@ export function BillingBody({
                     ‹
                   </button>
                   <button
-                    onClick={() => setEnd(addMonths(end, WINDOW) > thisMonth ? thisMonth : addMonths(end, WINDOW))}
-                    disabled={end >= thisMonth}
+                    onClick={() => setEnd(addMonths(end, WINDOW) > horizon ? horizon : addMonths(end, WINDOW))}
+                    disabled={end >= horizon}
                     className="pill h-7 w-7 justify-center text-sm disabled:opacity-40"
                     title={t('Later months')}
                   >
@@ -338,7 +362,8 @@ export function BillingBody({
                 {periods.map((p, i) => (
                   <div
                     key={p}
-                    className={`text-center text-xs font-bold ${p === thisMonth ? 'text-highlight' : 'text-textDim'}`}
+                    data-month={p}
+                    className={`text-center text-xs font-bold ${p === thisMonth ? 'text-highlight' : p > thisMonth ? 'text-textDim/60' : 'text-textDim'}`}
                   >
                     {monthLabel(p, i === 0 || p.endsWith('-01-01'))}
                   </div>
@@ -361,8 +386,9 @@ export function BillingBody({
                         </button>
                         <div className="truncate text-xs text-textDim">
                           {formatMoney(b.terms.amountCents, b.terms.currency)} {t('/ month')}
-                          {b.terms.endedOn ? ` · ${t('Ended')}` : ''}
                         </div>
+                        {/* Own line: "until Apr 27" does not fit beside the fee in every language. */}
+                        {endNote(b.terms) && <div className="truncate text-xs text-textDim">{endNote(b.terms)}</div>}
                         {late && (
                           <button
                             onClick={() => void copyReminder(b)}
@@ -410,7 +436,11 @@ export function BillingBody({
                         '·'
                       ) : (
                         <>
-                          <span className={x.paidCents >= x.owedCents ? 'text-recover' : 'text-text'}>
+                          <span
+                            className={
+                              x.paidCents >= x.owedCents ? 'text-recover' : periods[i] > thisMonth ? 'text-textDim' : 'text-text'
+                            }
+                          >
                             {formatMoney(x.paidCents, oneCurrency).replace(/[.,]00(?!\d)/, '')}
                           </span>
                           <br />
@@ -426,6 +456,7 @@ export function BillingBody({
                 <Legend className="bg-recover text-ink">✓</Legend> {t('Paid')}
                 <Legend className="border border-red bg-red/15 text-red">d</Legend> {t('Overdue, days late')}
                 <Legend className="border-2 border-highlight text-highlight" /> {t('Owed, not yet due')}
+                <Legend className="border border-dashed border-textDim/60" /> {t('Planned')}
                 <span>{t('Click a month to tick it paid (dated today) or to undo it.')}</span>
               </p>
             </div>
@@ -493,6 +524,19 @@ function MonthCell({
         title={fill(t('Paid on {date}. Click to undo.'), { date: month.paid!.paidOn })}
       >
         {busy ? '…' : '✓'}
+      </button>
+    );
+  }
+  if (state === 'planned') {
+    // A month ahead: nothing owed yet, but it can be ticked paid in advance.
+    return (
+      <button
+        onClick={onPay}
+        disabled={busy}
+        className={`${base} border border-dashed border-textDim/50 text-textDim/70 hover:border-highlight hover:text-highlight`}
+        title={fill(t('{amount} due {date}. Click to mark paid.'), { amount, date: month.dueOn })}
+      >
+        {busy ? '…' : fill(t('due {day}'), { day: Number(month.dueOn.slice(8)) })}
       </button>
     );
   }

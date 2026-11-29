@@ -1230,5 +1230,7 @@
   "A normal plan can start on any day; an app block starts on a Monday.": "แผนปกติเริ่มวันไหนก็ได้ บล็อกของแอปเริ่มวันจันทร์",
   "As a normal plan it opens in the plan builder, from the test week, on the day you picked. Nothing reaches her until you assign it.": "แผนปกติจะเปิดในตัวสร้างแผน เริ่มจากสัปดาห์ทดสอบในวันที่คุณเลือก เธอจะไม่ได้รับอะไรจนกว่าคุณจะมอบหมายให้",
   "Create as a normal plan": "สร้างเป็นแผนปกติ",
-  "The app block buttons need a Monday.": "ปุ่มบล็อกของแอปต้องเลือกวันจันทร์"
+  "The app block buttons need a Monday.": "ปุ่มบล็อกของแอปต้องเลือกวันจันทร์",
+  "until {month}": "ถึง {month}",
+  "Planned": "ตามแผน"
 }

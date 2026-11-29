@@ -44,11 +44,15 @@ export interface BillingMonth {
   paid: PaymentRow | null;
   /** Whole days past due; 0 when paid or not yet due. */
   daysOverdue: number;
+  /** A month after this one: coaching is planned, nothing is owed yet. */
+  planned: boolean;
 }
 
 export interface AthleteBilling {
   studentId: string;
   terms: BillingTerms;
+  /** Owed months up to this one, then the planned months ahead (see `horizon`
+   *  in buildAthleteBilling), oldest first. */
   months: BillingMonth[];
   /** Sum of everything unpaid whose due date has passed. */
   overdueCents: number;
@@ -94,11 +98,18 @@ export function daysBetween(a: string, b: string): number {
  * today's month and `endedOn`. The CURRENT month counts as owed — it is simply
  * not overdue until its due date passes, which is what keeps "outstanding" and
  * "late" separate.
+ *
+ * `horizon` (a month) adds the months AFTER this one as `planned`: up to the
+ * month of `endedOn`, and no further than the horizon (an arrangement without
+ * an end date has nothing else to stop at). Planned months are never overdue
+ * and owe nothing yet; a coach can still tick one paid in advance. Without a
+ * horizon nothing past this month is listed.
  */
 export function buildAthleteBilling(
   terms: BillingTerms,
   payments: PaymentRow[],
   today: string,
+  horizon?: string,
 ): AthleteBilling {
   const byPeriod = new Map<string, PaymentRow>();
   for (const p of payments) {
@@ -107,10 +118,10 @@ export function buildAthleteBilling(
 
   const first = monthKey(terms.startedOn);
   const thisMonth = monthKey(today);
-  const last = terms.endedOn
-    ? // An ended arrangement still owes the month it ended in.
-      [monthKey(terms.endedOn), thisMonth].sort()[0]
-    : thisMonth;
+  const endMonth = terms.endedOn ? monthKey(terms.endedOn) : null;
+  const ahead = horizon && monthKey(horizon) > thisMonth ? monthKey(horizon) : thisMonth;
+  // An ended arrangement still owes (or plans) the month it ends in.
+  const last = endMonth && endMonth < ahead ? endMonth : ahead;
 
   const months: BillingMonth[] = [];
   // Guard against a start date in the future: nothing is owed yet.
@@ -118,18 +129,19 @@ export function buildAthleteBilling(
     const dueOn = dueDateFor(p, terms.dueDay);
     const paid = byPeriod.get(p) ?? null;
     const late = !paid && dueOn < today ? daysBetween(dueOn, today) : 0;
-    months.push({ period: p, dueOn, amountCents: terms.amountCents, paid, daysOverdue: late });
+    months.push({ period: p, dueOn, amountCents: terms.amountCents, paid, daysOverdue: late, planned: p > thisMonth });
   }
 
   const overdue = months.filter((m) => m.daysOverdue > 0);
   // The next month that has not been paid yet and is not already overdue — what
   // a coach means by "next due".
   const upcoming = months.find((m) => !m.paid && m.daysOverdue === 0);
+  const after = addMonths(last > thisMonth ? last : thisMonth, 1);
   const nextDueOn = upcoming
     ? upcoming.dueOn
-    : terms.endedOn
+    : endMonth && after > endMonth
       ? null
-      : dueDateFor(addMonths(thisMonth, 1), terms.dueDay);
+      : dueDateFor(after, terms.dueDay);
 
   return {
     studentId: terms.studentId,
@@ -151,9 +163,10 @@ export function buildLedger(
   terms: BillingTerms[],
   payments: PaymentRow[],
   today: string,
+  horizon?: string,
 ): AthleteBilling[] {
   return terms
-    .map((t) => buildAthleteBilling(t, payments, today))
+    .map((t) => buildAthleteBilling(t, payments, today, horizon))
     .sort((a, b) => {
       if (a.maxDaysOverdue !== b.maxDaysOverdue) return b.maxDaysOverdue - a.maxDaysOverdue;
       if (a.overdueCents !== b.overdueCents) return b.overdueCents - a.overdueCents;
@@ -175,11 +188,34 @@ export function ledgerTotals(
     overdueAthletes: ledger.filter((a) => a.overdueCount > 0).length,
     // What the roster is worth per month, counting only live arrangements: no
     // end date yet, or one still ahead (most athletes are coached until a date).
-    monthCents: ledger.reduce(
-      (s, a) => s + (a.terms.endedOn && a.terms.endedOn < today ? 0 : a.terms.amountCents),
-      0,
-    ),
+    monthCents: ledger.reduce((s, a) => s + (arrangementEnd(a.terms, today) === 'ended' ? 0 : a.terms.amountCents), 0),
   };
+}
+
+/** Where an arrangement stands: no end date ('open'), an end date still ahead
+ *  ('until'), or 'ended'. The end day itself is still coached. */
+export function arrangementEnd(terms: BillingTerms, today: string): 'open' | 'until' | 'ended' {
+  if (!terms.endedOn) return 'open';
+  return terms.endedOn < today ? 'ended' : 'until';
+}
+
+/** How far ahead the grid shows planned months: the latest "Until" month still
+ *  ahead, at most `cap` months past this one; this month when nobody has one. */
+export function planHorizon(terms: BillingTerms[], today: string, cap = 12): string {
+  const thisMonth = monthKey(today);
+  const limit = addMonths(thisMonth, cap);
+  let h = thisMonth;
+  for (const t of terms) {
+    const e = t.endedOn ? monthKey(t.endedOn) : null;
+    if (e && e > h) h = e;
+  }
+  return h > limit ? limit : h;
+}
+
+/** Months from `fromKey` to `toKey`, counting neither end twice: 0 when equal. */
+export function monthsBetween(fromKey: string, toKey: string): number {
+  const ym = (k: string) => Number(k.slice(0, 4)) * 12 + Number(k.slice(5, 7));
+  return ym(monthKey(toKey)) - ym(monthKey(fromKey));
 }
 
 /** Cents → a localised amount. Falls back to a plain number if the currency
@@ -209,19 +245,22 @@ export function monthWindow(endKey: string, n: number): string[] {
   return Array.from({ length: n }, (_, i) => addMonths(monthKey(endKey), i - n + 1));
 }
 
-export type CellState = 'paid' | 'overdue' | 'open' | 'none';
+export type CellState = 'paid' | 'overdue' | 'open' | 'planned' | 'none';
 
 /** One athlete × month cell of the grid: paid, overdue, owed but not yet due,
- *  or not billed that month (before the start, after the end, or ahead). */
+ *  planned (a month ahead, before the end date), or not billed that month
+ *  (before the start, after the end, or past the horizon). */
 export function cellFor(billing: AthleteBilling, period: string): { state: CellState; month: BillingMonth | null } {
   const month = billing.months.find((m) => m.period === period) ?? null;
   if (!month) return { state: 'none', month: null };
   if (month.paid) return { state: 'paid', month };
+  if (month.planned) return { state: 'planned', month };
   return { state: month.daysOverdue > 0 ? 'overdue' : 'open', month };
 }
 
-/** Per month: what the roster owed and what of it is paid, in cents. Only
- *  meaningful when every arrangement shares one currency (the caller checks). */
+/** Per month: what the roster owed (for a month ahead: what is planned) and
+ *  what of it is paid, in cents. Only meaningful when every arrangement shares
+ *  one currency (the caller checks). */
 export function periodTotals(ledger: AthleteBilling[], periods: string[]): { owedCents: number; paidCents: number }[] {
   return periods.map((p) => {
     let owedCents = 0;
@@ -247,12 +286,14 @@ const csvCell = (v: string | number) => {
 };
 
 /** Every billed month of every athlete as CSV, for an accountant or a tax
- *  return: athlete, month, amount, currency, due date, status, paid on. */
+ *  return: athlete, month, amount, currency, due date, status, paid on. A month
+ *  ahead is only in it once paid in advance: planned money is not billed yet. */
 export function billingCsv(ledger: AthleteBilling[], nameOf: (studentId: string) => string): string {
   const rows: (string | number)[][] = [['Athlete', 'Month', 'Amount', 'Currency', 'Due', 'Status', 'Paid on']];
   const sorted = [...ledger].sort((a, b) => nameOf(a.studentId).localeCompare(nameOf(b.studentId)));
   for (const a of sorted) {
     for (const m of a.months) {
+      if (m.planned && !m.paid) continue;
       rows.push([
         nameOf(a.studentId),
         m.period.slice(0, 7),

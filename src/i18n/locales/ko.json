@@ -1230,5 +1230,7 @@
   "A normal plan can start on any day; an app block starts on a Monday.": "일반 플랜은 아무 날에나 시작할 수 있고, 앱 블록은 월요일에 시작해요.",
   "As a normal plan it opens in the plan builder, from the test week, on the day you picked. Nothing reaches her until you assign it.": "일반 플랜으로 만들면 테스트 주부터, 고른 날에 시작하도록 플랜 빌더에서 열려요. 배정하기 전까지 그녀에게는 아무것도 가지 않아요.",
   "Create as a normal plan": "일반 플랜으로 만들기",
-  "The app block buttons need a Monday.": "앱 블록 버튼은 월요일이 필요해요."
+  "The app block buttons need a Monday.": "앱 블록 버튼은 월요일이 필요해요.",
+  "until {month}": "{month}까지",
+  "Planned": "예정"
 }

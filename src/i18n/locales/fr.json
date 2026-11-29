@@ -1230,5 +1230,7 @@
   "A normal plan can start on any day; an app block starts on a Monday.": "Un plan normal peut commencer n’importe quel jour ; un bloc de l’app commence un lundi.",
   "As a normal plan it opens in the plan builder, from the test week, on the day you picked. Nothing reaches her until you assign it.": "En plan normal, il s’ouvre dans le créateur de plan, à partir de la semaine de tests, le jour choisi. Elle ne reçoit rien tant que tu ne le lui assignes pas.",
   "Create as a normal plan": "Créer en plan normal",
-  "The app block buttons need a Monday.": "Les boutons du bloc de l’app demandent un lundi."
+  "The app block buttons need a Monday.": "Les boutons du bloc de l’app demandent un lundi.",
+  "until {month}": "jusqu'à {month}",
+  "Planned": "Prévu"
 }
