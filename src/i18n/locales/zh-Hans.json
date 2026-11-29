@@ -1221,5 +1221,9 @@
   "30 s sprint {v}": "30 秒冲刺 {v}",
   "Dry static {v}": "干式静态 {v}",
   "Copied from {name}, week {n}.": "复制自 {name}，第 {n} 周。",
-  "Her numbers on {date}: {list}.": "她在 {date} 的数据：{list}。"
+  "Her numbers on {date}: {list}.": "她在 {date} 的数据：{list}。",
+  "Start weight in kg, the first time she does it. Empty: she picks.": "起始重量（kg），她第一次做时使用。留空：由她自己选。",
+  "↑ auto": "↑ 自动",
+  "Step when a lift goes up": "加重幅度",
+  "Green ↑ auto: the weight goes up by the step after a session at the top of the reps. Grey: her last weight.": "绿色 ↑ 自动：一次训练达到次数上限后，重量按幅度增加。灰色：沿用她上次的重量。"
 }

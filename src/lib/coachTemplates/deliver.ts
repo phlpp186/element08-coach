@@ -27,6 +27,7 @@ import {
 } from './deps';
 import {
   FITNESS_WORKOUTS,
+  liftFields,
   newId,
   repsText,
   textLines,
@@ -319,6 +320,9 @@ export function workoutFor(template: CoachTemplate, id: string): Workout | null 
               reps: it.reps,
               ...(it.repsHigh != null ? { repsHigh: it.repsHigh } : {}),
               restSec: it.restSec,
+              // Not `kg`: a build without "↑ auto" would then put the start
+              // weight on her every time instead of her last weight.
+              ...liftFields(it),
             }
           : {
               ...ref(it),

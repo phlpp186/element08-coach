@@ -13,7 +13,7 @@
  */
 import { validateProgramFile, type PlannedSession, type TrainingMode } from './deps';
 import { PLAN_WORKOUT_PREFIX, blockLine, programFileFor, workoutFor, type Tr } from './deliver';
-import { DEFAULT_ASK, newId, type CoachTemplate, type TemplateBlock } from './model';
+import { DEFAULT_ASK, liftFields, newId, type CoachTemplate, type TemplateBlock } from './model';
 import { isCoachExercise } from './exercises';
 
 /** A workout move from the app's exercise list keeps its id in the editor. */
@@ -87,6 +87,7 @@ export function sessionParts(session: PlannedSession): SessionParts {
               ...(it.measure === 'reps' ? { reps: it.reps ?? 0 } : {}),
               ...(it.measure === 'reps' && it.repsHigh != null ? { repsHigh: it.repsHigh } : {}),
               ...listed(it.id),
+              ...liftFields(it),
             })),
             ...((b.restAfterSec ?? 0) > 0 ? { restAfterSec: b.restAfterSec } : {}),
           },

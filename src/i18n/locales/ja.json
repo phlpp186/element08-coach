@@ -1221,5 +1221,9 @@
   "30 s sprint {v}": "30秒スプリント {v}",
   "Dry static {v}": "ドライスタティック {v}",
   "Copied from {name}, week {n}.": "{name}からコピー、第{n}週。",
-  "Her numbers on {date}: {list}.": "{date}の彼女の数値：{list}。"
+  "Her numbers on {date}: {list}.": "{date}の彼女の数値：{list}。",
+  "Start weight in kg, the first time she does it. Empty: she picks.": "開始重量（kg）、初回に使います。空欄なら彼女が選びます。",
+  "↑ auto": "↑ 自動",
+  "Step when a lift goes up": "重量を上げる幅",
+  "Green ↑ auto: the weight goes up by the step after a session at the top of the reps. Grey: her last weight.": "緑の ↑ 自動: 目標回数の上限まで届いたセッションの後、重量が上がります。グレー: 彼女の前回の重量。"
 }

@@ -113,6 +113,83 @@ export interface ProgramItem {
   /** An exercise from the app's list (exercises.ts): the athlete sees its
    *  name in their language and its clip. Absent = the coach's own name. */
   exerciseId?: string;
+  /** Kg for an exercise done for reps, the first time the athlete does it;
+   *  after that her logbook says. Absent = she picks. */
+  startKg?: number;
+  /** "↑ auto": the weight goes up by this many kg after a session whose
+   *  heaviest set reached the top of the reps, else stays (Philipp picked
+   *  per exercise, option B of docs/mockups/auto-weights-options.html,
+   *  2026-11-29). Absent = her last weight, as the player always did. */
+  autoStep?: number;
+}
+
+/** The steps a coach can pick for "↑ auto" (microplates and dumbbells
+ *  need the small ones). */
+export const AUTO_STEPS = [1, 1.25, 2, 2.5];
+export const DEFAULT_AUTO_STEP = 2.5;
+export const MAX_START_KG = 500;
+
+const autoStepOf = (v: unknown): number | null =>
+  typeof v === 'number' && AUTO_STEPS.includes(v) ? v : null;
+const startKgOf = (v: unknown): number | null =>
+  typeof v === 'number' && Number.isFinite(v) && v > 0 && v <= MAX_START_KG
+    ? Math.round(v * 100) / 100
+    : null;
+
+/** A reps exercise's start weight and "↑ auto", as stored: only what is
+ *  valid, and nothing on an exercise on the clock (it carries no weight). */
+export function liftFields(it: {
+  reps?: number | null;
+  measure?: string;
+  startKg?: unknown;
+  autoStep?: unknown;
+}): Pick<ProgramItem, 'startKg' | 'autoStep'> {
+  const byReps = it.measure != null ? it.measure === 'reps' : it.reps != null;
+  if (!byReps) return {};
+  const kg = startKgOf(it.startKg);
+  const step = autoStepOf(it.autoStep);
+  return { ...(kg != null ? { startKg: kg } : {}), ...(step != null ? { autoStep: step } : {}) };
+}
+
+/** The step a programme card shows: its first "↑ auto" exercise's, else the
+ *  default, which a chip switched on takes. */
+export function programStep(blocks: TemplateBlock[]): number {
+  for (const b of blocks)
+    if (b.exercise.kind === 'program')
+      for (const it of b.exercise.items) if (it.autoStep != null) return it.autoStep;
+  return DEFAULT_AUTO_STEP;
+}
+
+/** Every "↑ auto" exercise of a programme card on a new step. */
+export function withProgramStep(blocks: TemplateBlock[], step: number): TemplateBlock[] {
+  return blocks.map((b) =>
+    b.exercise.kind === 'program'
+      ? {
+          ...b,
+          exercise: {
+            ...b.exercise,
+            items: b.exercise.items.map((it) =>
+              it.autoStep != null ? { ...it, autoStep: step } : it,
+            ),
+          },
+        }
+      : b,
+  );
+}
+
+/** The exercise with "↑ auto" on (at the card's step) or off. */
+export function withAuto(it: ProgramItem, on: boolean, step: number): ProgramItem {
+  const { autoStep: _old, ...rest } = it;
+  void _old;
+  return on ? { ...rest, autoStep: step } : rest;
+}
+
+/** The exercise with this start weight; null or 0 takes it off. */
+export function withStartKg(it: ProgramItem, kg: number | null): ProgramItem {
+  const { startKg: _old, ...rest } = it;
+  void _old;
+  const v = startKgOf(kg);
+  return v != null ? { ...rest, startKg: v } : rest;
 }
 
 /** "10", or a range "8-12". */
@@ -517,6 +594,7 @@ function parseExercise(v: unknown): TemplateExercise | null {
           ...(reps != null ? { reps } : {}),
           ...(reps != null && high != null && high > reps ? { repsHigh: high } : {}),
           ...(isCoachExercise(str(io.exerciseId)) ? { exerciseId: str(io.exerciseId) } : {}),
+          ...liftFields({ reps, startKg: io.startKg, autoStep: io.autoStep }),
         });
       }
       const after = Math.max(0, Math.min(MAX_ITEM_SEC, Math.round(num(o.restAfterSec, 0))));

@@ -1221,5 +1221,9 @@
   "30 s sprint {v}": "Sprint de 30 s {v}",
   "Dry static {v}": "Estática en seco {v}",
   "Copied from {name}, week {n}.": "Copiado de {name}, semana {n}.",
-  "Her numbers on {date}: {list}.": "Sus números el {date}: {list}."
+  "Her numbers on {date}: {list}.": "Sus números el {date}: {list}.",
+  "Start weight in kg, the first time she does it. Empty: she picks.": "Peso inicial en kg, la primera vez. Vacío: lo elige ella.",
+  "↑ auto": "↑ auto",
+  "Step when a lift goes up": "Paso cuando sube un peso",
+  "Green ↑ auto: the weight goes up by the step after a session at the top of the reps. Grey: her last weight.": "↑ auto en verde: el peso sube el paso tras una sesión en el tope de repeticiones. Gris: su último peso."
 }

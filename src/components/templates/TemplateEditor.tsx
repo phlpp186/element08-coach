@@ -17,8 +17,13 @@ import { fill, useLangValue, useT } from '../../i18n';
 import {
   MAX_BLOCKS,
   MAX_ITEMS,
+  AUTO_STEPS,
   MAX_REPS,
   PART_KINDS,
+  programStep,
+  withAuto,
+  withProgramStep,
+  withStartKg,
   groupParts,
   hasTimer,
   timerSeconds,
@@ -234,6 +239,48 @@ function TimeField({
   );
 }
 
+/** "62.5" or "62,5" as kg; null for empty or not a weight. */
+export function parseKg(raw: string): number | null {
+  const s = raw.trim().replace(',', '.');
+  if (!s) return null;
+  const n = Number(s);
+  return Number.isFinite(n) && n > 0 ? n : null;
+}
+
+/** A start weight in kg; empty = the athlete picks. Keeps what is being
+ *  typed ("62,") and stores it once it reads as a weight. */
+function KgField({
+  value,
+  onChange,
+  label,
+}: {
+  value: number | undefined;
+  onChange: (kg: number | null) => void;
+  label: string;
+}) {
+  const [text, setText] = useState<string | null>(null);
+  return (
+    <input
+      inputMode="decimal"
+      className="field w-16 px-2 py-1 text-center text-sm"
+      aria-label={label}
+      title={label}
+      placeholder="kg"
+      value={text ?? (value != null ? String(value) : '')}
+      onFocus={() => setText(value != null ? String(value) : '')}
+      onChange={(e) => {
+        setText(e.target.value);
+        if (!e.target.value.trim()) onChange(null);
+        else {
+          const kg = parseKg(e.target.value);
+          if (kg != null) onChange(kg);
+        }
+      }}
+      onBlur={() => setText(null)}
+    />
+  );
+}
+
 function Rounds({ value, onChange }: { value: number; onChange: (n: number) => void }) {
   const t = useT();
   return (
@@ -265,9 +312,12 @@ function Part({
   onDown,
   bare = false,
   restAfter = false,
+  step,
 }: {
   block: TemplateBlock;
   issues: TemplateIssueCode[];
+  /** The programme card's "↑ auto" step, which a chip switched on takes. */
+  step?: number;
   onChange: (b: TemplateBlock) => void;
   onRemove: () => void;
   onUp?: () => void;
@@ -474,7 +524,30 @@ function Part({
                   {byReps ? t('Reps') : t('Time')}
                 </button>
                 {byReps ? (
-                  <RepsField item={it} onChange={set} label={t('Reps')} />
+                  <>
+                    <RepsField item={it} onChange={set} label={t('Reps')} />
+                    {/* Option B of the app repo's docs/mockups/auto-weights-options.html
+                        (Philipp, 2026-11-29): a start weight and "↑ auto" per lift. */}
+                    <span className="flex items-center gap-1 text-[11px] text-textDim">
+                      {t('Start')}
+                      <KgField
+                        value={it.startKg}
+                        onChange={(kg) => set(withStartKg(it, kg))}
+                        label={t('Start weight in kg, the first time she does it. Empty: she picks.')}
+                      />
+                      kg
+                    </span>
+                    <button
+                      onClick={() => set(withAuto(it, it.autoStep == null, step ?? programStep([block])))}
+                      aria-pressed={it.autoStep != null}
+                      title={t('Green ↑ auto: the weight goes up by the step after a session at the top of the reps. Grey: her last weight.')}
+                      className={`rounded-full border px-2 py-0.5 text-[11px] font-extrabold ${
+                        it.autoStep != null ? 'border-accent/70 text-accent' : 'border-border text-textDim'
+                      }`}
+                    >
+                      {t('↑ auto')}
+                    </button>
+                  </>
                 ) : (
                   <TimeField
                     value={it.workSec}
@@ -628,6 +701,10 @@ export function PartCard({
   const total = timerSeconds(blocks);
   const iconBtn = 'px-1 text-textDim hover:text-text disabled:opacity-25';
   const tone = kind === 'dry' ? 'border-recover/60' : 'border-amber/60';
+  const step = programStep(blocks);
+  const lifts =
+    kind === 'program' &&
+    blocks.some((b) => b.exercise.kind === 'program' && b.exercise.items.some((it) => it.reps != null));
   return (
     <div className={`rounded-xl border bg-panel p-3 ${issues.length ? 'border-red' : tone}`}>
       <div className="mb-1 flex items-center gap-2">
@@ -649,6 +726,27 @@ export function PartCard({
           ✕
         </button>
       </div>
+      {lifts && (
+        <div className="space-y-1 pt-1">
+          <div className="flex flex-wrap items-center gap-1.5 text-[11px] text-textDim">
+            <span>{t('Step when a lift goes up')}</span>
+            {AUTO_STEPS.map((v) => (
+              <button
+                key={v}
+                onClick={() => onChange(withProgramStep(blocks, v))}
+                aria-pressed={v === step}
+                className={`pill px-2 py-0.5 text-[11px] ${v === step ? 'pill-on' : ''}`}
+              >
+                {v}
+              </button>
+            ))}
+            <span>kg</span>
+          </div>
+          <p className="text-[11px] text-textDim">
+            {t('Green ↑ auto: the weight goes up by the step after a session at the top of the reps. Grey: her last weight.')}
+          </p>
+        </div>
+      )}
       {blocks.map((b, i) => (
         <div key={b.id} className="pt-2">
           <div className="mb-1 flex items-center">
@@ -668,6 +766,7 @@ export function PartCard({
           <Part
             bare
             restAfter={kind === 'program' && i < blocks.length - 1}
+            step={step}
             block={b}
             issues={[]}
             onChange={(nb) => onChange(blocks.map((y, j) => (j === i ? nb : y)))}

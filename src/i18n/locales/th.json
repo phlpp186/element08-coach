@@ -1221,5 +1221,9 @@
   "30 s sprint {v}": "สปรินต์ 30 วินาที {v}",
   "Dry static {v}": "สแตติกบนบก {v}",
   "Copied from {name}, week {n}.": "คัดลอกจาก {name} สัปดาห์ที่ {n}",
-  "Her numbers on {date}: {list}.": "ตัวเลขของเธอเมื่อ {date}: {list}"
+  "Her numbers on {date}: {list}.": "ตัวเลขของเธอเมื่อ {date}: {list}",
+  "Start weight in kg, the first time she does it. Empty: she picks.": "น้ำหนักเริ่มต้น (kg) ใช้ครั้งแรกที่เธอทำ เว้นว่าง: เธอเลือกเอง",
+  "↑ auto": "↑ อัตโนมัติ",
+  "Step when a lift goes up": "เพิ่มทีละเท่าไรเมื่อน้ำหนักขึ้น",
+  "Green ↑ auto: the weight goes up by the step after a session at the top of the reps. Grey: her last weight.": "↑ อัตโนมัติสีเขียว: น้ำหนักเพิ่มตามขั้นหลังเซสชันที่ทำครบจำนวนครั้งสูงสุด สีเทา: น้ำหนักครั้งก่อนของเธอ"
 }

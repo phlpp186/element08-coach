@@ -1221,5 +1221,9 @@
   "30 s sprint {v}": "30초 스프린트 {v}",
   "Dry static {v}": "드라이 스태틱 {v}",
   "Copied from {name}, week {n}.": "{name}에서 복사, {n}주차.",
-  "Her numbers on {date}: {list}.": "{date}의 그녀의 수치: {list}."
+  "Her numbers on {date}: {list}.": "{date}의 그녀의 수치: {list}.",
+  "Start weight in kg, the first time she does it. Empty: she picks.": "시작 무게(kg), 처음 할 때 적용돼요. 비워 두면 그녀가 정해요.",
+  "↑ auto": "↑ 자동",
+  "Step when a lift goes up": "무게를 올리는 폭",
+  "Green ↑ auto: the weight goes up by the step after a session at the top of the reps. Grey: her last weight.": "초록 ↑ 자동: 목표 횟수 상한에 도달한 세션 뒤에 무게가 그만큼 올라가요. 회색: 그녀의 지난번 무게."
 }

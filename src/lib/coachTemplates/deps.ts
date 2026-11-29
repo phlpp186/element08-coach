@@ -72,6 +72,9 @@ export interface Workout {
           repsHigh?: number;
           sec?: number;
           restSec: number;
+          /** The coach's start weight and "↑ auto" step, as the app's SetsItem. */
+          startKg?: number;
+          autoStep?: number;
         }[];
         rounds?: number;
         restAfterSec?: number;
