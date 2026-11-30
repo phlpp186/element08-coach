@@ -214,8 +214,8 @@ export function blockLine(
         })
         .join(' · ');
       const rounds = b.reps > 1 ? t('deliver.reps', { n: b.reps, what: `[${items}]` }) : items;
-      // Only a rest the coach typed: the default (the last exercise's rest)
-      // already reads inside the brackets.
+      // Only a rest the coach typed: a line cannot tell whether its part is
+      // the last, after which the default (programRestAfter) never runs.
       body =
         (ex.restAfterSec ?? 0) > 0
           ? t('deliver.joinRest', {

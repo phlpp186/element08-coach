@@ -26,10 +26,9 @@ import { isCoachExercise } from './exercises';
 
 /** The rest the workout carries after a part, as the editor keeps it: one
  *  equal to the default (programRestAfter) reads back as the default, so a
- *  session comes back exactly as it was written and its rest still follows
- *  the last exercise's. */
-function restAfterOf(items: ProgramItem[], after: number | undefined): { restAfterSec?: number } {
-  return after != null && after !== programRestAfter({ items }) ? { restAfterSec: after } : {};
+ *  session comes back exactly as it was written. */
+function restAfterOf(after: number | undefined): { restAfterSec?: number } {
+  return after != null && after !== programRestAfter({}) ? { restAfterSec: after } : {};
 }
 
 /** A workout move from the app's exercise list keeps its id in the editor. */
@@ -107,7 +106,7 @@ export function sessionParts(session: PlannedSession): SessionParts {
           id: `fit-${i}`,
           name: '',
           reps: rounds,
-          exercise: { kind: 'program', items, ...restAfterOf(items, b.restAfterSec) },
+          exercise: { kind: 'program', items, ...restAfterOf(b.restAfterSec) },
         });
         return;
       }
@@ -123,7 +122,7 @@ export function sessionParts(session: PlannedSession): SessionParts {
         id: `fit-${i}`,
         name: '',
         reps: Math.max(1, b.rounds),
-        exercise: { kind: 'program', items, ...restAfterOf(items, b.restAfterSec) },
+        exercise: { kind: 'program', items, ...restAfterOf(b.restAfterSec) },
       });
     });
   }

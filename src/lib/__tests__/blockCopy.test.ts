@@ -373,8 +373,8 @@ describe('her phone runs it as the block did (her first session, 2026-11-30)', (
     expect(played()[0].items![0]).not.toHaveProperty('perSide');
   });
 
-  it('rests the exercise\'s own rest before the next one, as the block did', () => {
-    expect(played().map((b) => b.restAfterSec)).toEqual([150, 90, 60, 0]);
+  it('rests 3:00 between exercises (Philipp: "3min default for now")', () => {
+    expect(played().map((b) => b.restAfterSec)).toEqual([180, 180, 180, 180]);
   });
 });
 

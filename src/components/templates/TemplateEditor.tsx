@@ -597,7 +597,7 @@ function Part({
             <label className="flex items-center gap-2 pt-1 text-xs text-textDim">
               <span>{t('then rest')}</span>
               <TimeField
-                // What she gets: the coach's rest, else the last exercise's own.
+                // What she gets: the coach's rest, else the 3:00 default.
                 value={programRestAfter(ex)}
                 onChange={(sec) => setEx({ ...ex, restAfterSec: sec })}
                 label={t('then rest')}

@@ -127,12 +127,15 @@ export interface ProgramItem {
   perSide?: boolean;
 }
 
+/** The rest between two programme sets (different exercises) when the
+ *  coach typed none: 3 min "for now" (Philipp, 2026-11-30). Unset used to
+ *  mean none, and an athlete went from one exercise straight into the next. */
+export const DEFAULT_REST_BETWEEN_SEC = 180;
+
 /** The rest after a programme set's last round, before the next set: what
- *  the coach typed, else the last exercise's own rest, as the app's blocks
- *  rest after an exercise's last set. Unset used to mean none, and an
- *  athlete went from one exercise straight into the next. */
-export function programRestAfter(ex: { items: ProgramItem[]; restAfterSec?: number }): number {
-  return ex.restAfterSec ?? ex.items[ex.items.length - 1]?.restSec ?? 0;
+ *  the coach typed (0 = none), else DEFAULT_REST_BETWEEN_SEC. */
+export function programRestAfter(ex: { restAfterSec?: number }): number {
+  return ex.restAfterSec ?? DEFAULT_REST_BETWEEN_SEC;
 }
 
 /** The steps a coach can pick for "↑ auto" (microplates and dumbbells

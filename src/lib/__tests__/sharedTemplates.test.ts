@@ -514,7 +514,7 @@ describe('a dry table and a fitness programme on a builder session', () => {
     // The planks run as straight sets; the rest after the last part never runs.
     expect(blocks.map((b) => [b.kind, b.restAfterSec])).toEqual([
       ['sets', 120],
-      ['sets', 60],
+      ['sets', 180],
     ]);
     // The unused work time of a reps exercise is not kept by the workout.
     expect(builderParts(s).parts[0].exercise).toEqual({
