@@ -511,9 +511,10 @@ describe('a dry table and a fitness programme on a builder session', () => {
     ]);
     const wire = wireOf(builderToDefinition(plan(s), 1, null, NOW));
     const blocks = (wire.workout as { blocks: { kind: string; restAfterSec?: number }[] }).blocks;
+    // The planks run as straight sets; the rest after the last part never runs.
     expect(blocks.map((b) => [b.kind, b.restAfterSec])).toEqual([
       ['sets', 120],
-      ['circuit', undefined],
+      ['sets', 60],
     ]);
     // The unused work time of a reps exercise is not kept by the workout.
     expect(builderParts(s).parts[0].exercise).toEqual({

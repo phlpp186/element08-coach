@@ -1232,5 +1232,6 @@
   "Create as a normal plan": "通常のプランとして作成",
   "The app block buttons need a Monday.": "アプリのブロックのボタンには月曜日が必要です。",
   "until {month}": "{month}まで",
-  "Planned": "予定"
+  "Planned": "予定",
+  "Green: done on each side. A hold runs its clock on one side, then the other.": "緑: 片側ずつ。キープ種目は片側で計測し、次にもう片側で計測します。"
 }

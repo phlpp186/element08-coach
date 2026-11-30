@@ -5,7 +5,7 @@
  * matching are the app's (coachTemplates/exercises.ts); the names in all nine
  * languages come with the shared strings (scripts/sync-shared-templates.mjs).
  */
-import { COACH_EXERCISES, recognizeExercise } from './coachTemplates/exercises';
+import { COACH_EXERCISES, isPerSideExercise, recognizeExercise } from './coachTemplates/exercises';
 import { repsText, type ProgramItem } from './coachTemplates/model';
 import strings from './coachTemplates/strings.json';
 
@@ -42,12 +42,17 @@ export function exerciseSuggestions(lang: string): { id: string; name: string; m
 }
 
 /** A programme exercise renamed: it is the app's exercise while the name is
- *  one of that exercise's names, else the coach's own. */
+ *  one of that exercise's names, else the coach's own. Turning into another
+ *  of the app's exercises brings its sides along ("Copenhagen plank" starts
+ *  per side, as in the app's own builder); the coach's chip stays otherwise. */
 export function renamedItem(it: ProgramItem, name: string): ProgramItem {
-  const { exerciseId: _was, ...rest } = it;
-  void _was;
+  const { exerciseId: was, ...rest } = it;
   const id = recognizeExercise(name, exerciseNames);
-  return id ? { ...rest, name, exerciseId: id } : { ...rest, name };
+  if (!id) return { ...rest, name };
+  if (id === was) return { ...rest, name, exerciseId: id };
+  const { perSide: _side, ...plain } = rest;
+  void _side;
+  return { ...plain, name, exerciseId: id, ...(isPerSideExercise(id) ? { perSide: true } : {}) };
 }
 
 /** "10" or "8-12" (a hyphen or an en dash), 1 to 999. Null while incomplete. */

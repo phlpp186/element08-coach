@@ -28,6 +28,7 @@ import {
 import {
   FITNESS_WORKOUTS,
   liftFields,
+  programRestAfter,
   newId,
   repsText,
   textLines,
@@ -196,13 +197,14 @@ export function blockLine(
     case 'program': {
       const items = ex.items
         .map((it) => {
-          const work =
+          const done =
             it.reps != null
               ? t('deliver.reps', { n: repsText(it), what: it.name.trim() })
               : t('deliver.programItem', {
                   name: it.name.trim(),
                   time: formatValue(it.workSec, 's', false),
                 });
+          const work = it.perSide ? t('deliver.perSide', { what: done }) : done;
           return it.restSec > 0
             ? t('deliver.joinRest', {
                 what: work,
@@ -212,6 +214,8 @@ export function blockLine(
         })
         .join(' · ');
       const rounds = b.reps > 1 ? t('deliver.reps', { n: b.reps, what: `[${items}]` }) : items;
+      // Only a rest the coach typed: the default (the last exercise's rest)
+      // already reads inside the brackets.
       body =
         (ex.restAfterSec ?? 0) > 0
           ? t('deliver.joinRest', {
@@ -302,15 +306,50 @@ export function workoutFor(template: CoachTemplate, id: string): Workout | null 
   for (const b of template.blocks) {
     if (b.exercise.kind !== 'program' || b.exercise.items.length === 0) continue;
     const items = b.exercise.items;
-    const after = b.exercise.restAfterSec ?? 0;
-    const restAfter = after > 0 ? { restAfterSec: after } : {};
+    // Written even when 0, so the player never falls back to its own rule.
+    const restAfter = { restAfterSec: programRestAfter(b.exercise) };
     // An exercise from the app's list runs as that exercise (its name in the
     // athlete's language, its clip); any other name as the coach's own.
     const ref = (it: ProgramItem) => {
       const clean = it.name.trim().slice(0, 60);
       return { id: it.exerciseId ?? `custom:${clean.toLowerCase()}`, name: clean };
     };
-    if (items.some((it) => it.reps != null)) {
+    const side = (it: ProgramItem) => (it.perSide ? { perSide: true } : {});
+    // One exercise: its rounds are its sets ("Set 2 of 3"), as in the app's
+    // own workouts and blocks; written round by round, each round read "Set 1
+    // of 1". Every build plays straight sets.
+    if (items.length === 1) {
+      const it = items[0];
+      blocks.push({
+        kind: 'sets',
+        items: [
+          it.reps != null
+            ? {
+                ...ref(it),
+                measure: 'reps' as const,
+                sets: b.reps,
+                reps: it.reps,
+                ...(it.repsHigh != null ? { repsHigh: it.repsHigh } : {}),
+                restSec: it.restSec,
+                ...liftFields(it),
+                ...side(it),
+              }
+            : {
+                ...ref(it),
+                measure: 'time' as const,
+                sets: b.reps,
+                sec: it.workSec,
+                restSec: it.restSec,
+                ...side(it),
+              },
+        ],
+        ...restAfter,
+      });
+      continue;
+    }
+    // A circuit has no sides, so a programme with a per-side exercise runs as
+    // sets too.
+    if (items.some((it) => it.reps != null || it.perSide)) {
       const round = items.map((it) =>
         it.reps != null
           ? {
@@ -323,6 +362,7 @@ export function workoutFor(template: CoachTemplate, id: string): Workout | null 
               // Not `kg`: a build without "↑ auto" would then put the start
               // weight on her every time instead of her last weight.
               ...liftFields(it),
+              ...side(it),
             }
           : {
               ...ref(it),
@@ -330,6 +370,7 @@ export function workoutFor(template: CoachTemplate, id: string): Workout | null 
               sets: 1,
               sec: it.workSec,
               restSec: it.restSec,
+              ...side(it),
             },
       );
       blocks.push({

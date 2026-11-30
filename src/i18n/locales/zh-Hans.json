@@ -1232,5 +1232,6 @@
   "Create as a normal plan": "创建为普通计划",
   "The app block buttons need a Monday.": "App 训练块的按钮需要选周一。",
   "until {month}": "至 {month}",
-  "Planned": "计划中"
+  "Planned": "计划中",
+  "Green: done on each side. A hold runs its clock on one side, then the other.": "绿色：每侧都做。静态保持先在一侧计时，再换另一侧。"
 }

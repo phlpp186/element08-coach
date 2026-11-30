@@ -1232,5 +1232,6 @@
   "Create as a normal plan": "Crear como plan normal",
   "The app block buttons need a Monday.": "Los botones del bloque de la app necesitan un lunes.",
   "until {month}": "hasta {month}",
-  "Planned": "Previsto"
+  "Planned": "Previsto",
+  "Green: done on each side. A hold runs its clock on one side, then the other.": "Verde: por cada lado. Un isométrico corre su tiempo en un lado y luego en el otro."
 }

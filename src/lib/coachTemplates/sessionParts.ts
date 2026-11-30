@@ -13,8 +13,24 @@
  */
 import { validateProgramFile, type PlannedSession, type TrainingMode } from './deps';
 import { PLAN_WORKOUT_PREFIX, blockLine, programFileFor, workoutFor, type Tr } from './deliver';
-import { DEFAULT_ASK, liftFields, newId, type CoachTemplate, type TemplateBlock } from './model';
+import {
+  DEFAULT_ASK,
+  liftFields,
+  newId,
+  programRestAfter,
+  type CoachTemplate,
+  type ProgramItem,
+  type TemplateBlock,
+} from './model';
 import { isCoachExercise } from './exercises';
+
+/** The rest the workout carries after a part, as the editor keeps it: one
+ *  equal to the default (programRestAfter) reads back as the default, so a
+ *  session comes back exactly as it was written and its rest still follows
+ *  the last exercise's. */
+function restAfterOf(items: ProgramItem[], after: number | undefined): { restAfterSec?: number } {
+  return after != null && after !== programRestAfter({ items }) ? { restAfterSec: after } : {};
+}
 
 /** A workout move from the app's exercise list keeps its id in the editor. */
 const listed = (id: string): { exerciseId?: string } =>
@@ -71,45 +87,43 @@ export function sessionParts(session: PlannedSession): SessionParts {
   if (programme) {
     session.workout!.blocks.forEach((b, i) => {
       if (b.kind === 'sets') {
-        // Every round is listed in turn: the first one is the programme.
-        const rounds = Math.max(1, b.rounds ?? 1);
-        const per = Math.max(1, Math.round(b.items.length / rounds));
+        // One exercise is written as straight sets (no `rounds`): its sets
+        // are the rounds. Several are listed round by round: the first round
+        // is the programme.
+        const straight = b.rounds == null && b.items.length === 1;
+        const rounds = straight ? Math.max(1, b.items[0].sets) : Math.max(1, b.rounds ?? 1);
+        const per = straight ? 1 : Math.max(1, Math.round(b.items.length / rounds));
+        const items: ProgramItem[] = b.items.slice(0, per).map((it) => ({
+          name: it.name ?? it.id.replace(/^custom:/, ''),
+          workSec: it.sec ?? 0,
+          restSec: it.restSec,
+          ...(it.measure === 'reps' ? { reps: it.reps ?? 0 } : {}),
+          ...(it.measure === 'reps' && it.repsHigh != null ? { repsHigh: it.repsHigh } : {}),
+          ...listed(it.id),
+          ...liftFields(it),
+          ...(it.perSide ? { perSide: true } : {}),
+        }));
         parts.push({
           id: `fit-${i}`,
           name: '',
           reps: rounds,
-          exercise: {
-            kind: 'program',
-            items: b.items.slice(0, per).map((it) => ({
-              name: it.name ?? it.id.replace(/^custom:/, ''),
-              workSec: it.sec ?? 0,
-              restSec: it.restSec,
-              ...(it.measure === 'reps' ? { reps: it.reps ?? 0 } : {}),
-              ...(it.measure === 'reps' && it.repsHigh != null ? { repsHigh: it.repsHigh } : {}),
-              ...listed(it.id),
-              ...liftFields(it),
-            })),
-            ...((b.restAfterSec ?? 0) > 0 ? { restAfterSec: b.restAfterSec } : {}),
-          },
+          exercise: { kind: 'program', items, ...restAfterOf(items, b.restAfterSec) },
         });
         return;
       }
       if (b.kind !== 'circuit') return;
+      const items: ProgramItem[] = b.moves.map((m, mi) => ({
+        name: m.name ?? m.id.replace(/^custom:/, ''),
+        ...listed(m.id),
+        workSec: m.sec ?? b.workSec,
+        // The rest after a round's last exercise is the round rest.
+        restSec: mi === b.moves.length - 1 ? b.roundRestSec : (m.restSec ?? b.restSec),
+      }));
       parts.push({
         id: `fit-${i}`,
         name: '',
         reps: Math.max(1, b.rounds),
-        exercise: {
-          kind: 'program',
-          items: b.moves.map((m, mi) => ({
-            name: m.name ?? m.id.replace(/^custom:/, ''),
-            ...listed(m.id),
-            workSec: m.sec ?? b.workSec,
-            // The rest after a round's last exercise is the round rest.
-            restSec: mi === b.moves.length - 1 ? b.roundRestSec : (m.restSec ?? b.restSec),
-          })),
-          ...((b.restAfterSec ?? 0) > 0 ? { restAfterSec: b.restAfterSec } : {}),
-        },
+        exercise: { kind: 'program', items, ...restAfterOf(items, b.restAfterSec) },
       });
     });
   }

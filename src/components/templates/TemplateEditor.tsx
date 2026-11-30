@@ -20,6 +20,7 @@ import {
   AUTO_STEPS,
   MAX_REPS,
   PART_KINDS,
+  programRestAfter,
   programStep,
   withAuto,
   withProgramStep,
@@ -561,6 +562,20 @@ function Part({
                   onChange={(restSec) => set({ ...it, restSec })}
                   label={t('Rest')}
                 />
+                <button
+                  onClick={() => {
+                    const { perSide: _was, ...rest } = it;
+                    void _was;
+                    set(it.perSide ? rest : { ...rest, perSide: true });
+                  }}
+                  aria-pressed={!!it.perSide}
+                  title={t('Green: done on each side. A hold runs its clock on one side, then the other.')}
+                  className={`rounded-full border px-2 py-0.5 text-[11px] font-extrabold ${
+                    it.perSide ? 'border-accent/70 text-accent' : 'border-border text-textDim'
+                  }`}
+                >
+                  {t('per side')}
+                </button>
                 {x(
                   () => setEx({ ...ex, items: ex.items.filter((_, j) => j !== i) }),
                   t('Remove row'),
@@ -582,12 +597,9 @@ function Part({
             <label className="flex items-center gap-2 pt-1 text-xs text-textDim">
               <span>{t('then rest')}</span>
               <TimeField
-                value={ex.restAfterSec ?? 0}
-                onChange={(sec) => {
-                  const { restAfterSec: _old, ...rest } = ex;
-                  void _old;
-                  setEx(sec > 0 ? { ...rest, restAfterSec: sec } : rest);
-                }}
+                // What she gets: the coach's rest, else the last exercise's own.
+                value={programRestAfter(ex)}
+                onChange={(sec) => setEx({ ...ex, restAfterSec: sec })}
                 label={t('then rest')}
               />
             </label>

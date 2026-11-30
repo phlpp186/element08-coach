@@ -234,6 +234,7 @@ interface WorkoutItem {
   restSec?: number;
   /** Set on a "% e1RM" lift. */
   pct?: unknown;
+  perSide?: boolean;
 }
 
 interface Segment {
@@ -278,7 +279,10 @@ function segmentName(s: Segment, ctx: Ctx): string {
 function programItem(it: WorkoutItem, ctx: Ctx): ProgramItem {
   const id = typeof it.id === 'string' ? it.id : '';
   const name = (typeof it.name === 'string' && it.name.trim()) || ctx.names[id] || id || ctx.tr('Exercise');
-  const listed = isCoachExercise(id) ? { exerciseId: id } : {};
+  // A Copenhagen plank or a split squat is done on each side.
+  const listed = { ...(isCoachExercise(id) ? { exerciseId: id } : {}), ...(it.perSide ? { perSide: true } : {}) };
+  // Her rest after the last set before the next exercise is this same rest,
+  // as in the block: the program's default (programRestAfter).
   const restSec = Math.max(0, Math.round(num(it.restSec) ?? 0));
   if (it.measure === 'time') return { name, workSec: Math.round(pos(it.sec) ?? 30), restSec, ...listed };
   // A program counts reps or a clock: a carry is one "rep" of its distance.

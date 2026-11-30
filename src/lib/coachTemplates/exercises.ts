@@ -15,6 +15,9 @@ export interface CoachExercise {
   id: string;
   /** The app has a clip or a photo for it. */
   media: boolean;
+  /** Done on each side (catalogue perSide): a programme exercise named so
+   *  starts with "per side" on. */
+  perSide?: true;
 }
 
 export const COACH_EXERCISES: readonly CoachExercise[] = [
@@ -23,26 +26,26 @@ export const COACH_EXERCISES: readonly CoachExercise[] = [
   { id: 'goblet-squat', media: true },
   { id: 'air-squat', media: true },
   { id: 'leg-press', media: true },
-  { id: 'lunge', media: true },
-  { id: 'walking-lunge', media: true },
-  { id: 'bulgarian-split-squat', media: true },
+  { id: 'lunge', media: true, perSide: true },
+  { id: 'walking-lunge', media: true, perSide: true },
+  { id: 'bulgarian-split-squat', media: true, perSide: true },
   { id: 'deadlift', media: true },
   { id: 'romanian-deadlift', media: true },
   { id: 'hip-thrust', media: true },
   { id: 'glute-bridge', media: true },
   { id: 'calf-raise', media: false },
   { id: 'box-jump', media: true },
-  { id: 'donkey-kick', media: true },
+  { id: 'donkey-kick', media: true, perSide: true },
   { id: 'trap-bar-deadlift', media: true },
   { id: 'broad-jump', media: true },
   { id: 'squat-jump', media: false },
   { id: 'nordic-curl', media: false },
-  { id: 'single-leg-ball-hamstring-curl', media: true },
-  { id: 'ffe-split-squat', media: false },
+  { id: 'single-leg-ball-hamstring-curl', media: true, perSide: true },
+  { id: 'ffe-split-squat', media: false, perSide: true },
   { id: 'kettlebell-swing', media: false },
   { id: 'bench-press', media: true },
   { id: 'overhead-press', media: false },
-  { id: 'landmine-press', media: false },
+  { id: 'landmine-press', media: false, perSide: true },
   { id: 'push-up', media: true },
   { id: 'pike-push-up', media: true },
   { id: 'dips', media: true },
@@ -55,7 +58,7 @@ export const COACH_EXERCISES: readonly CoachExercise[] = [
   { id: 'lat-pulldown', media: true },
   { id: 'row', media: true },
   { id: 'barbell-row', media: true },
-  { id: 'dumbbell-row', media: false },
+  { id: 'dumbbell-row', media: false, perSide: true },
   { id: 'dumbbell-pullover', media: true },
   { id: 'standing-lat-pushdown', media: true },
   { id: 'face-pull', media: false },
@@ -79,9 +82,9 @@ export const COACH_EXERCISES: readonly CoachExercise[] = [
   { id: 'boat-hold', media: true },
   { id: 'windshield-wipers', media: true },
   { id: 'jack-knives', media: true },
-  { id: 'copenhagen-plank', media: true },
-  { id: 'pallof-press', media: true },
-  { id: 'suitcase-carry', media: true },
+  { id: 'copenhagen-plank', media: true, perSide: true },
+  { id: 'pallof-press', media: true, perSide: true },
+  { id: 'suitcase-carry', media: true, perSide: true },
   { id: 'neck-isometrics', media: false },
   { id: 'burpee', media: false },
   { id: 'bar-facing-burpee', media: true },
@@ -101,8 +104,8 @@ export const COACH_EXERCISES: readonly CoachExercise[] = [
   { id: 'ribcage-stretch', media: true },
   { id: 'diaphragm-stretch', media: false },
   { id: 'thoracic-extension', media: true },
-  { id: 'open-book', media: true },
-  { id: 'hip-flexor-stretch', media: false },
+  { id: 'open-book', media: true, perSide: true },
+  { id: 'hip-flexor-stretch', media: false, perSide: true },
   { id: 'ankle-stretch', media: false },
   { id: 'chin-tucks', media: false },
   { id: 'eq-practice', media: false },
@@ -112,6 +115,12 @@ const IDS = new Set(COACH_EXERCISES.map((e) => e.id));
 
 export function isCoachExercise(id: string | null | undefined): boolean {
   return !!id && IDS.has(id);
+}
+
+const PER_SIDE = new Set(COACH_EXERCISES.filter((e) => e.perSide).map((e) => e.id));
+
+export function isPerSideExercise(id: string | null | undefined): boolean {
+  return !!id && PER_SIDE.has(id);
 }
 
 /** Gym names that are no catalogue name in any language, as exerciseKey()s. */

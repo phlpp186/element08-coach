@@ -1232,5 +1232,6 @@
   "Create as a normal plan": "สร้างเป็นแผนปกติ",
   "The app block buttons need a Monday.": "ปุ่มบล็อกของแอปต้องเลือกวันจันทร์",
   "until {month}": "ถึง {month}",
-  "Planned": "ตามแผน"
+  "Planned": "ตามแผน",
+  "Green: done on each side. A hold runs its clock on one side, then the other.": "สีเขียว: ทำทีละข้าง ท่าค้างจะจับเวลาข้างหนึ่ง แล้วตามด้วยอีกข้าง"
 }

@@ -75,6 +75,8 @@ export interface Workout {
           /** The coach's start weight and "↑ auto" step, as the app's SetsItem. */
           startKg?: number;
           autoStep?: number;
+          /** Done on each side, as the app's SetsItem. */
+          perSide?: boolean;
         }[];
         rounds?: number;
         restAfterSec?: number;

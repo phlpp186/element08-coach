@@ -121,6 +121,18 @@ export interface ProgramItem {
    *  per exercise, option B of docs/mockups/auto-weights-options.html,
    *  2026-11-29). Absent = her last weight, as the player always did. */
   autoStep?: number;
+  /** Done on each side (a Copenhagen plank, a split squat): a hold runs its
+   *  clock once per side with a switch between (the player's SetsItem
+   *  perSide), reps read "per side". */
+  perSide?: boolean;
+}
+
+/** The rest after a programme set's last round, before the next set: what
+ *  the coach typed, else the last exercise's own rest, as the app's blocks
+ *  rest after an exercise's last set. Unset used to mean none, and an
+ *  athlete went from one exercise straight into the next. */
+export function programRestAfter(ex: { items: ProgramItem[]; restAfterSec?: number }): number {
+  return ex.restAfterSec ?? ex.items[ex.items.length - 1]?.restSec ?? 0;
 }
 
 /** The steps a coach can pick for "↑ auto" (microplates and dumbbells
@@ -214,7 +226,8 @@ export type TemplateExercise =
   | {
       kind: 'program';
       items: ProgramItem[];
-      /** Rest after the last round, before whatever part comes next. */
+      /** Rest after the last round, before whatever part comes next; 0 =
+       *  none, absent = programRestAfter's default. */
       restAfterSec?: number;
     }
   | { kind: 'fitness'; workout: FitnessWorkoutId | null; text: string }
@@ -595,13 +608,18 @@ function parseExercise(v: unknown): TemplateExercise | null {
           ...(reps != null && high != null && high > reps ? { repsHigh: high } : {}),
           ...(isCoachExercise(str(io.exerciseId)) ? { exerciseId: str(io.exerciseId) } : {}),
           ...liftFields({ reps, startKg: io.startKg, autoStep: io.autoStep }),
+          ...(io.perSide === true ? { perSide: true } : {}),
         });
       }
-      const after = Math.max(0, Math.min(MAX_ITEM_SEC, Math.round(num(o.restAfterSec, 0))));
+      // 0 is kept: it is the coach's "no rest", not the default.
+      const after =
+        typeof o.restAfterSec === 'number' && Number.isFinite(o.restAfterSec)
+          ? Math.max(0, Math.min(MAX_ITEM_SEC, Math.round(o.restAfterSec)))
+          : null;
       return {
         kind: 'program',
         items: items.slice(0, MAX_ITEMS),
-        ...(after > 0 ? { restAfterSec: after } : {}),
+        ...(after != null ? { restAfterSec: after } : {}),
       };
     }
     case 'text':
@@ -781,7 +799,7 @@ export function timerSeconds(blocks: TemplateBlock[]): { sec: number; approx: bo
       }, 0);
       const last = ex.items[ex.items.length - 1];
       sec += rounds * round + (rounds - 1) * (last?.restSec ?? 0);
-      if (bi < blocks.length - 1) sec += ex.restAfterSec ?? 0;
+      if (bi < blocks.length - 1) sec += programRestAfter(ex);
     }
   });
   return { sec, approx };

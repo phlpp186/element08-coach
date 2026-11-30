@@ -256,15 +256,16 @@ describe('block to a normal plan', () => {
     const w = s.app?.workout as unknown as { id: string; programme: boolean; blocks: Record<string, unknown>[] };
     expect(w.id).toBe(`plan:${s.id}`);
     expect(w.programme).toBe(true);
-    expect(w.blocks.map((b) => [b.kind, b.rounds])).toEqual([
-      ['sets', 3],
-      ['sets', 2],
-      ['circuit', 2],
-      ['circuit', 1],
+    // A part with one exercise runs as that exercise's straight sets.
+    const first = (b: Record<string, unknown>) => (b.items as Record<string, unknown>[])[0];
+    expect(w.blocks.map((b) => [b.kind, b.rounds, first(b).sets])).toEqual([
+      ['sets', undefined, 3],
+      ['sets', undefined, 2],
+      ['sets', undefined, 2],
+      ['sets', undefined, 1],
     ]);
-    const squat = (w.blocks[0].items as Record<string, unknown>[])[0];
-    expect(squat).toMatchObject({ id: 'back-squat', measure: 'reps', reps: 5, repsHigh: 6, restSec: 150 });
-    expect((w.blocks[3].moves as { name: string }[])[0].name).toBe('Zone 2 (138-151 bpm)');
+    expect(first(w.blocks[0])).toMatchObject({ id: 'back-squat', measure: 'reps', reps: 5, repsHigh: 6, restSec: 150 });
+    expect(first(w.blocks[3])).toMatchObject({ name: 'Zone 2 (138-151 bpm)', measure: 'time', sec: 600 });
     // Her lines are the notes now; the session's lines are the program's.
     expect(s.exercises.length).toBeGreaterThan(0);
     expect(s.exercises.every((e) => e.run === 'program')).toBe(true);
@@ -348,6 +349,32 @@ describe('block to a normal plan', () => {
     const { library: _stamp, ...appSide } = def;
     const back = definitionToBuilder(appSide);
     expect(back.phases.flatMap((ph) => ph.weeks.flatMap((w) => w.sessions)).filter((s) => s.app?.workout)).toHaveLength(4);
+  });
+});
+
+describe('her phone runs it as the block did (her first session, 2026-11-30)', () => {
+  // What her phone plays for the first Strength A after the copy.
+  const played = () => {
+    const s = sessionsOf(blockToBuilder(plan, opts())).find((x) => x.label === 'Strength A')!;
+    return (s.app?.workout as unknown as {
+      blocks: { kind: string; rounds?: number; restAfterSec?: number; items?: Record<string, unknown>[] }[];
+    }).blocks;
+  };
+
+  it('counts each exercise\'s sets 1, 2, 3 of 3, not "Set 1 of 1" round by round', () => {
+    const [squat, carry, plank] = played();
+    expect([squat.kind, squat.rounds, squat.items!.length, squat.items![0].sets]).toEqual(['sets', undefined, 1, 3]);
+    expect([carry.items![0].sets, plank.items![0].sets]).toEqual([2, 2]);
+  });
+
+  it('holds the Copenhagen plank on each side', () => {
+    const plank = played()[2].items![0];
+    expect(plank).toMatchObject({ id: 'copenhagen-plank', measure: 'time', sec: 20, perSide: true });
+    expect(played()[0].items![0]).not.toHaveProperty('perSide');
+  });
+
+  it('rests the exercise\'s own rest before the next one, as the block did', () => {
+    expect(played().map((b) => b.restAfterSec)).toEqual([150, 90, 60, 0]);
   });
 });
 

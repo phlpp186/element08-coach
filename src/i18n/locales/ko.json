@@ -1232,5 +1232,6 @@
   "Create as a normal plan": "일반 플랜으로 만들기",
   "The app block buttons need a Monday.": "앱 블록 버튼은 월요일이 필요해요.",
   "until {month}": "{month}까지",
-  "Planned": "예정"
+  "Planned": "예정",
+  "Green: done on each side. A hold runs its clock on one side, then the other.": "초록: 양쪽 각각. 버티기는 한쪽에서 시간을 재고, 이어서 다른 쪽에서 재요."
 }
