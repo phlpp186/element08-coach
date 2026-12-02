@@ -211,7 +211,38 @@ export interface BuilderSession {
     templateRef?: { id: string; name: string };
     coachRun?: { program?: unknown; route?: string };
     workout?: { id: string; [k: string]: unknown };
+    /** A test session (copied from an app block): which of the plan's tests
+     *  her phone's "Enter results" asks for, and in which round. */
+    tests?: string[];
+    testRound?: 'baseline' | 'retest';
+    /** What "Fill from her tests" completes on this session (blockCopy). */
+    coachFill?: CoachFill;
   };
+}
+
+/** A test from an app block, as the app's PlanTest: her phone draws its
+ *  "Enter results" fields from it. */
+export interface PlanTestDef {
+  id: string;
+  name: string;
+  [k: string]: unknown;
+}
+
+/** The places a copy from an app block left without her numbers, so "Fill
+ *  from her tests" can complete them once her results are in. Filled only
+ *  where the place still reads as the copy wrote it: an edit by the coach
+ *  wins. */
+export interface CoachFill {
+  /** A notes or exercise line and the block line it came from (its target:
+   *  "% e1RM", a zone, a share of sprint power). */
+  lines?: { text: string; line: { description: string; target?: unknown } }[];
+  /** A program item on the clock named without bpm or watts, and its segment. */
+  items?: { name: string; seg: Record<string, unknown> }[];
+  /** A "% e1RM" lift of the program: its start weight is e1RM x the bottom
+   *  of the band. */
+  lifts?: { ex: string; pct: [number, number]; name?: string }[];
+  /** A CO2 or O2 table to size from her dry static. */
+  table?: 'co2' | 'o2';
 }
 
 /** The app finds a session's workout by this id (its PLAN_WORKOUT_PREFIX plus
@@ -278,6 +309,9 @@ export interface BuilderPlan {
   days: BuilderDay[];
   /** Season-mode phases (used when kind === 'season'). */
   phases: BuilderPhase[];
+  /** The tests of the app block it was copied from: her phone's "Enter
+   *  results" and "Fill from her tests" read them. */
+  tests?: PlanTestDef[];
 }
 
 export const MESO_TYPES: MesoType[] = [
@@ -536,6 +570,9 @@ export function buildPlanFile(plan: BuilderPlan): PlanFileV1 {
       mode: plan.mode === 'dry' ? 'general' : plan.mode,
       schemaVersion: 3,
       phases,
+      // Not `tests`: the portal takes a plan with those for one built in the
+      // app (isAppPlan). Her phone's "Enter results" reads these.
+      ...(plan.tests?.length ? { coachTests: plan.tests } : {}),
     },
   };
 }

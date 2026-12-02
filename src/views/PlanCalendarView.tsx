@@ -9,6 +9,7 @@
  * builder (PlanBuilderView, still reachable with ?classic=1): the plan is the
  * same BuilderPlan, lib/planCalendar only reads and writes it as weeks.
  */
+import { FillFromTests } from '../components/plan/FillFromTests';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { flushSync } from 'react-dom';
 import { fill, tr, useT } from '../i18n';
@@ -458,6 +459,8 @@ export function PlanCalendarView({ planId, presetAthleteId }: { planId: string |
         }}
         ensurePublished={ensurePublished}
       />
+
+      <FillFromTests plan={plan} assignments={onIt} onFill={(next) => mutate(() => next)} />
 
       {placing && (
         <div className="flex items-center gap-3 rounded-lg border border-accent bg-accent/10 px-3 py-1.5 text-sm">

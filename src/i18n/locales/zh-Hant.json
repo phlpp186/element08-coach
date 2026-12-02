@@ -1233,5 +1233,19 @@
   "The app block buttons need a Monday.": "App 訓練區塊的按鈕需要選週一。",
   "until {month}": "至 {month}",
   "Planned": "計劃中",
-  "Green: done on each side. A hold runs its clock on one side, then the other.": "綠色：每側都做。靜態支撐先在一側計時，再換另一側。"
+  "Green: done on each side. A hold runs its clock on one side, then the other.": "綠色：每側都做。靜態支撐先在一側計時，再換另一側。",
+  "A start weight you typed yourself stays. Nothing reaches her until you save.": "你自己填寫的起始重量會保留。在你儲存之前，她不會收到任何內容。",
+  "Fill from her tests": "用她的測試結果填寫",
+  "Fill from {name}'s tests": "用 {name} 的測試結果填寫",
+  "Fill {n} changes": "填寫 {n} 處變更",
+  "LTHR {n} bpm": "LTHR {n} bpm",
+  "sprint {n} W": "衝刺 {n} W",
+  "sprint {split}": "衝刺 {split}",
+  "static {time}": "靜態閉氣 {time}",
+  "{name} e1RM {kg} kg": "{name} e1RM {kg} kg",
+  "{name} start {kg} kg ({pct}% e1RM)": "{name} 起始 {kg} kg（{pct}% e1RM）",
+  "{name} start {kg} kg: kept, you typed it": "{name} 起始 {kg} kg：保留，你自己填的",
+  "{name}'s test results are in ({date}).": "{name} 的測試結果已到（{date}）。",
+  "{n} changes": "{n} 處變更",
+  "{table} table sized from her static {time}": "{table} 表已依她的靜態閉氣 {time} 設定"
 }

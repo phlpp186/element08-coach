@@ -26,6 +26,8 @@ import {
   type BuilderWeek,
   type MesoType,
   type PlanMode,
+  type CoachFill,
+  type PlanTestDef,
 } from './e08plan';
 
 export type LibraryDevice = 'iphone' | 'ipad' | 'android' | 'web';
@@ -132,6 +134,9 @@ export interface WireSession {
   templateRef?: { id: string; name: string };
   coachRun?: { program?: unknown; route?: string };
   workout?: { id: string; [k: string]: unknown };
+  tests?: unknown[];
+  testRound?: unknown;
+  coachFill?: unknown;
 }
 interface WireWeek {
   weekStart?: string;
@@ -167,12 +172,15 @@ export function toSession(s: WireSession, planMode: PlanMode): BuilderSession {
     sessionType: s.sessionType ?? '',
     ...(typeof s.coachTarget === 'number' ? { coachTarget: s.coachTarget } : {}),
     // Kept on the builder session too, so a copied week carries them.
-    ...(isObj(s.templateRef) || isObj(s.coachRun) || isCoachProgramme(s as Obj)
+    ...(isObj(s.templateRef) || isObj(s.coachRun) || isCoachProgramme(s as Obj) || Array.isArray(s.tests) || isObj(s.coachFill)
       ? {
           app: {
             ...(isObj(s.templateRef) ? { templateRef: s.templateRef } : {}),
             ...(isObj(s.coachRun) ? { coachRun: s.coachRun } : {}),
             ...(isObj(s.workout) ? { workout: s.workout } : {}),
+            ...(Array.isArray(s.tests) ? { tests: s.tests.filter((x): x is string => typeof x === 'string') } : {}),
+            ...(s.testRound === 'baseline' || s.testRound === 'retest' ? { testRound: s.testRound } : {}),
+            ...(isObj(s.coachFill) ? { coachFill: s.coachFill as CoachFill } : {}),
           },
         }
       : {}),
@@ -213,6 +221,7 @@ export function definitionToBuilder(definition: unknown): BuilderPlan {
     startDate?: string | null;
     competitionDate?: string | null;
     phases?: WirePhase[];
+    coachTests?: unknown;
   };
   const phases = def.phases ?? [];
   const allWeeks = phases.flatMap((p) => p.weeks ?? []);
@@ -232,7 +241,8 @@ export function definitionToBuilder(definition: unknown): BuilderPlan {
     competitionDate: def.competitionDate ?? '',
     structure: 'weeks',
   });
-  if (!season) return { ...base, weeks: weeksFrom(allWeeks, firstMonday, mode) };
+  const tests = Array.isArray(def.coachTests) ? { tests: (def.coachTests as unknown[]).filter(isObj) as unknown as PlanTestDef[] } : {};
+  if (!season) return { ...base, ...tests, weeks: weeksFrom(allWeeks, firstMonday, mode) };
 
   // Phases run back to back in the builder, so each phase takes its weeks in
   // calendar order from where the previous one ended.
@@ -247,7 +257,7 @@ export function definitionToBuilder(definition: unknown): BuilderPlan {
     const type = MESO.includes(p.type as MesoType) ? (p.type as MesoType) : 'base';
     return { id: p.id || uid('phase'), name: p.name ?? '', type, weeks };
   });
-  return { ...base, phases: built.length ? built : base.phases };
+  return { ...base, ...tests, phases: built.length ? built : base.phases };
 }
 
 // ── builder model → App Plan ─────────────────────────────────────────────────
@@ -265,7 +275,15 @@ const BUILDER_SESSION_KEYS = new Set([
   'sessionNotes',
 ]);
 
-const BUILDER_AND_RUN_KEYS = new Set([...BUILDER_SESSION_KEYS, 'templateRef', 'coachRun', 'workout']);
+const BUILDER_AND_RUN_KEYS = new Set([
+  ...BUILDER_SESSION_KEYS,
+  'templateRef',
+  'coachRun',
+  'workout',
+  'tests',
+  'testRound',
+  'coachFill',
+]);
 
 function appOnly(o: unknown, keys: Set<string>): Obj {
   if (!isObj(o)) return {};
@@ -305,7 +323,8 @@ export function builderToDefinition(
           // builder now says wins: removed there means removed here. Anything
           // else the app set stays.
           const owned =
-            old && (isObj(old.templateRef) || isObj(old.coachRun) || isCoachProgramme(old));
+            old &&
+            (isObj(old.templateRef) || isObj(old.coachRun) || isCoachProgramme(old) || Array.isArray(old.tests));
           return {
             ...appOnly(old, owned ? BUILDER_AND_RUN_KEYS : BUILDER_SESSION_KEYS),
             ...s,

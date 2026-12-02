@@ -1,6 +1,17 @@
 import { describe, expect, it } from 'vitest';
 import { flatWeeks, type BlockPlan, type BlockSession, type HerState } from '../appBlock';
-import { blockToBuilder, firstCopyWeek, herNumbers, kgText, tableParts, zoneText, type CopyOptions } from '../blockCopy';
+import {
+  blockToBuilder,
+  fillFromTests,
+  firstCopyWeek,
+  herNumbers,
+  herNumbersLine,
+  kgText,
+  tableParts,
+  zoneText,
+  type CopyOptions,
+} from '../blockCopy';
+import { builderParts, withBuilderParts } from '../coachTemplates/portal';
 import { builderToDefinition, definitionToBuilder, isAppPlan } from '../planLibrary';
 import type { Tr } from '../coachTemplates/deliver';
 import { templateTr } from '../coachTemplates/tr';
@@ -320,7 +331,8 @@ describe('block to a normal plan', () => {
     expect(s.exercises.every((e) => e.run === 'dry')).toBe(true);
 
     const bare = sessionsOf(blockToBuilder(plan, opts({ her: { ...her, baseline: {} } }))).find((x) => x.sessionType === 'co2_table')!;
-    expect(bare.app).toBeUndefined();
+    // No table to run yet: "Fill from her tests" sizes it once her static is in.
+    expect(bare.app).toEqual({ coachFill: { table: 'co2' } });
     expect(bare.exercises.map((e) => e.description)).toEqual(['CO2 table: 8 holds at about 50% of your dry static']);
   });
 
@@ -424,5 +436,122 @@ describe('table parts', () => {
     expect(holds[0]).toBe(100);
     expect(holds[7]).toBe(160);
     expect(tableParts('static', 200)).toBeNull();
+  });
+});
+
+// ── A new athlete: tests on her phone, then "Fill from her tests" ────────────
+
+describe('a new athlete from the test week (1A + 2A of test-results-options.html)', () => {
+  const testSession: BlockSession = {
+    id: 'sc-w00-d2-test',
+    dayOfWeek: 2,
+    label: 'Tests: strength',
+    mode: 'general',
+    completedAt: null,
+    exercises: [{ id: 't1', description: 'Squat 3RM: work up to a clean 3RM' }],
+    tests: ['squat_3rm'],
+    testRound: 'baseline',
+  };
+  const withTests: BlockPlan = {
+    ...plan,
+    phases: plan.phases!.map((ph, i) =>
+      i === 0 ? { ...ph, weeks: [week(0, '2026-11-02', [testSession], { flag: 'test' })] } : ph,
+    ),
+  };
+  const fresh = () => blockToBuilder(withTests, opts({ fromIndex: 0, her: null }));
+  // Her test week results, as her phone sends them (no e1RM: 3RM x 1.08).
+  const results: HerState = {
+    at: '2026-11-08T18:00:00Z',
+    planUpdatedAt: null,
+    baseline: { squat_3rm: { kg: 60 }, tt: { lthr: 166 }, sprint: { avg: 278 }, static: { s: 180 } },
+    retest: {},
+    lifts: [],
+  };
+  const fillOpts = { author: 'Coach', today: '2026-11-08', tr: (x: string) => x, t };
+  const session = (p: ReturnType<typeof blockToBuilder>, label: string, i = 0) =>
+    sessionsOf(p).filter((x) => x.label === label)[i];
+  const items = (s: ReturnType<typeof session>) =>
+    builderParts(s).parts.flatMap((b) => (b.exercise.kind === 'program' ? b.exercise.items : []));
+
+  it('keeps the tests on the plan and the test session, through a save', () => {
+    const p = fresh();
+    expect(p.tests?.map((x) => x.id)).toEqual(['squat_3rm', 'tt', 'sprint', 'static']);
+    expect(session(p, 'Tests: strength').app).toMatchObject({ tests: ['squat_3rm'], testRound: 'baseline' });
+    const def = builderToDefinition(p, 1, null, '2026-11-01T10:00:00Z') as {
+      coachTests?: unknown[];
+      phases: { weeks: { plannedSessions: Record<string, unknown>[] }[] }[];
+    };
+    // What her phone reads: the plan's tests, the session's tests and round.
+    expect(def.coachTests).toHaveLength(4);
+    expect(isAppPlan(def)).toBe(false);
+    const wire = def.phases[0].weeks[0].plannedSessions[0];
+    expect([wire.tests, wire.testRound]).toEqual([['squat_3rm'], 'baseline']);
+    const { library: _stamp, ...appSide } = def as Record<string, unknown>;
+    const back = definitionToBuilder(appSide);
+    expect(back.tests).toHaveLength(4);
+    expect(session(back, 'Tests: strength').app).toMatchObject({ tests: ['squat_3rm'], testRound: 'baseline' });
+  });
+
+  it('notes what it could not fill without her numbers', () => {
+    const p = fresh();
+    expect(session(p, 'Strength A').app?.coachFill).toMatchObject({
+      lifts: [{ ex: 'back-squat', pct: [70, 75] }],
+      lines: [
+        { text: 'Back squat: 3 x 5-6, RPE 7, 70-75% e1RM, rest 2:30' },
+        { text: 'Zone 2 bike: 10 min after' },
+      ],
+    });
+    expect(session(p, 'Morning: CO2 table').app?.coachFill).toMatchObject({ table: 'co2' });
+    expect(session(p, 'Intervals').app?.coachFill?.items?.map((x) => x.name)).toEqual([
+      'Warm-up, Zone 1',
+      'Hard, 90% sprint power',
+      'Easy, Zone 1',
+    ]);
+  });
+
+  it('fills start weights, bpm, watts and tables from her results', () => {
+    const { plan: filled, changes } = fillFromTests(fresh(), results, fillOpts);
+    // e1RM 64.8 kg: 70% = 45 kg in week 1, 75% = 47.5 kg in weeks 3-4.
+    const a1 = session(filled, 'Strength A');
+    expect(items(a1)[0]).toMatchObject({ exerciseId: 'back-squat', startKg: 45, autoStep: 2.5 });
+    expect(a1.body).toContain('Back squat: 3 x 5-6, RPE 7, 45-47.5 kg (70-75% e1RM), rest 2:30');
+    expect(a1.body).toContain('Zone 2 bike: 10 min after (Zone 2: 134-148 bpm)');
+    expect(items(a1).find((x) => x.name.startsWith('Zone 2'))?.name).toBe('Zone 2 (134-148 bpm)');
+    const iv = session(filled, 'Intervals');
+    expect(items(iv).map((x) => x.name)).toContain('Hard, 90% sprint power (250 W)');
+    // The table is sized from her 3:00 static: holds of 1:30.
+    expect(builderParts(session(filled, 'Morning: CO2 table')).parts.filter((b) => b.exercise.kind === 'dry')).toHaveLength(8);
+    expect(changes.filter((c) => !c.kept).length).toBeGreaterThan(5);
+    expect(changes[0]).toMatchObject({ week: 1, date: '2026-11-09', label: 'Strength A' });
+    expect(changes.some((c) => c.what === 'Back squat start 45 kg (70-75% e1RM)')).toBe(true);
+    expect(changes.some((c) => c.what === 'CO2 table sized from her static 3:00')).toBe(true);
+    // Filled once: nothing left to fill.
+    expect(fillFromTests(filled, results, fillOpts).changes.filter((c) => !c.kept)).toEqual([]);
+  });
+
+  it('keeps a start weight or a line the coach changed', () => {
+    let p = fresh();
+    const a1 = session(p, 'Strength A');
+    const typed = builderParts(a1).parts.map((b) =>
+      b.exercise.kind === 'program'
+        ? { ...b, exercise: { ...b.exercise, items: b.exercise.items.map((it) => (it.exerciseId === 'back-squat' ? { ...it, startKg: 50 } : it)) } }
+        : b,
+    );
+    const edited = { ...a1, ...withBuilderParts(a1, typed, { author: 'Coach', t }), body: a1.body.replace('Zone 2 bike: 10 min after', 'Easy spin, 10 min') };
+    // An edit of the parts keeps the session's tests and fill notes.
+    expect(edited.app?.coachFill?.lifts).toHaveLength(1);
+    p = { ...p, phases: p.phases.map((ph) => ({ ...ph, weeks: ph.weeks.map((w) => ({ ...w, sessions: w.sessions.map((x) => (x.id === a1.id ? edited : x)) })) })) };
+    const { plan: filled, changes } = fillFromTests(p, results, fillOpts);
+    const after = session(filled, 'Strength A');
+    expect(items(after)[0].startKg).toBe(50);
+    expect(after.body).toContain('Easy spin, 10 min');
+    expect(changes.find((c) => c.kept)).toMatchObject({ week: 1, what: 'Back squat start 50 kg: kept, you typed it' });
+  });
+
+  it('works out e1RMs from a 3RM, and sums her numbers up', () => {
+    expect(herNumbers(results, withTests.tests ?? []).lifts.get('back-squat')?.e1rm).toBeCloseTo(64.8);
+    expect(herNumbersLine(fresh(), results, (x) => x)).toBe(
+      'Squat e1RM 64.8 kg · LTHR 166 bpm · sprint 278 W · static 3:00',
+    );
   });
 });

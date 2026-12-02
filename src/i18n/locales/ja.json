@@ -1233,5 +1233,19 @@
   "The app block buttons need a Monday.": "アプリのブロックのボタンには月曜日が必要です。",
   "until {month}": "{month}まで",
   "Planned": "予定",
-  "Green: done on each side. A hold runs its clock on one side, then the other.": "緑: 片側ずつ。キープ種目は片側で計測し、次にもう片側で計測します。"
+  "Green: done on each side. A hold runs its clock on one side, then the other.": "緑: 片側ずつ。キープ種目は片側で計測し、次にもう片側で計測します。",
+  "A start weight you typed yourself stays. Nothing reaches her until you save.": "自分で入力した開始重量はそのまま残ります。保存するまで彼女には何も届きません。",
+  "Fill from her tests": "彼女のテスト結果で埋める",
+  "Fill from {name}'s tests": "{name}のテスト結果で埋める",
+  "Fill {n} changes": "{n}件の変更を入れる",
+  "LTHR {n} bpm": "LTHR {n} bpm",
+  "sprint {n} W": "スプリント {n} W",
+  "sprint {split}": "スプリント {split}",
+  "static {time}": "スタティック {time}",
+  "{name} e1RM {kg} kg": "{name} e1RM {kg} kg",
+  "{name} start {kg} kg ({pct}% e1RM)": "{name} 開始 {kg} kg（{pct}% e1RM）",
+  "{name} start {kg} kg: kept, you typed it": "{name} 開始 {kg} kg：入力済みのため保持",
+  "{name}'s test results are in ({date}).": "{name}のテスト結果が届きました（{date}）。",
+  "{n} changes": "{n}件の変更",
+  "{table} table sized from her static {time}": "{table}テーブルを彼女のスタティック {time} から設定"
 }

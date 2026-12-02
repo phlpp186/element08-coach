@@ -1233,5 +1233,19 @@
   "The app block buttons need a Monday.": "앱 블록 버튼은 월요일이 필요해요.",
   "until {month}": "{month}까지",
   "Planned": "예정",
-  "Green: done on each side. A hold runs its clock on one side, then the other.": "초록: 양쪽 각각. 버티기는 한쪽에서 시간을 재고, 이어서 다른 쪽에서 재요."
+  "Green: done on each side. A hold runs its clock on one side, then the other.": "초록: 양쪽 각각. 버티기는 한쪽에서 시간을 재고, 이어서 다른 쪽에서 재요.",
+  "A start weight you typed yourself stays. Nothing reaches her until you save.": "직접 입력한 시작 무게는 그대로 둬요. 저장하기 전까지 그녀에게는 아무것도 가지 않아요.",
+  "Fill from her tests": "그녀의 테스트로 채우기",
+  "Fill from {name}'s tests": "{name}의 테스트로 채우기",
+  "Fill {n} changes": "변경 {n}개 채우기",
+  "LTHR {n} bpm": "LTHR {n} bpm",
+  "sprint {n} W": "스프린트 {n} W",
+  "sprint {split}": "스프린트 {split}",
+  "static {time}": "스태틱 {time}",
+  "{name} e1RM {kg} kg": "{name} e1RM {kg} kg",
+  "{name} start {kg} kg ({pct}% e1RM)": "{name} 시작 {kg} kg ({pct}% e1RM)",
+  "{name} start {kg} kg: kept, you typed it": "{name} 시작 {kg} kg: 유지, 직접 입력함",
+  "{name}'s test results are in ({date}).": "{name}의 테스트 결과가 도착했어요 ({date}).",
+  "{n} changes": "변경 {n}개",
+  "{table} table sized from her static {time}": "{table} 테이블을 그녀의 스태틱 {time}에 맞춤"
 }

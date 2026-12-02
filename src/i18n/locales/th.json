@@ -1233,5 +1233,19 @@
   "The app block buttons need a Monday.": "ปุ่มบล็อกของแอปต้องเลือกวันจันทร์",
   "until {month}": "ถึง {month}",
   "Planned": "ตามแผน",
-  "Green: done on each side. A hold runs its clock on one side, then the other.": "สีเขียว: ทำทีละข้าง ท่าค้างจะจับเวลาข้างหนึ่ง แล้วตามด้วยอีกข้าง"
+  "Green: done on each side. A hold runs its clock on one side, then the other.": "สีเขียว: ทำทีละข้าง ท่าค้างจะจับเวลาข้างหนึ่ง แล้วตามด้วยอีกข้าง",
+  "A start weight you typed yourself stays. Nothing reaches her until you save.": "น้ำหนักเริ่มต้นที่คุณพิมพ์เองจะคงไว้ เธอจะไม่ได้รับอะไรจนกว่าคุณจะบันทึก",
+  "Fill from her tests": "เติมจากผลทดสอบของเธอ",
+  "Fill from {name}'s tests": "เติมจากผลทดสอบของ {name}",
+  "Fill {n} changes": "เติม {n} รายการ",
+  "LTHR {n} bpm": "LTHR {n} bpm",
+  "sprint {n} W": "สปรินต์ {n} W",
+  "sprint {split}": "สปรินต์ {split}",
+  "static {time}": "สแตติก {time}",
+  "{name} e1RM {kg} kg": "{name} e1RM {kg} kg",
+  "{name} start {kg} kg ({pct}% e1RM)": "{name} เริ่ม {kg} kg ({pct}% e1RM)",
+  "{name} start {kg} kg: kept, you typed it": "{name} เริ่ม {kg} kg: คงไว้ คุณพิมพ์เอง",
+  "{name}'s test results are in ({date}).": "ผลทดสอบของ {name} มาแล้ว ({date})",
+  "{n} changes": "{n} รายการ",
+  "{table} table sized from her static {time}": "ตาราง {table} ตั้งจากสแตติก {time} ของเธอ"
 }

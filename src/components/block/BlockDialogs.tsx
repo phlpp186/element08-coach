@@ -34,7 +34,7 @@ import { firstCopyWeek } from '../../lib/blockCopy';
 import { calendarFormat, DAY_LABELS, formatIso, todayIso } from '../../lib/e08plan';
 import { fill, useT } from '../../i18n';
 
-function Modal({ title, onClose, children }: { title: string; onClose: () => void; children: ReactNode }) {
+export function Modal({ title, onClose, children }: { title: string; onClose: () => void; children: ReactNode }) {
   const t = useT();
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onClose();

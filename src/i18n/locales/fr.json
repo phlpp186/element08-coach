@@ -1233,5 +1233,19 @@
   "The app block buttons need a Monday.": "Les boutons du bloc de l’app demandent un lundi.",
   "until {month}": "jusqu'à {month}",
   "Planned": "Prévu",
-  "Green: done on each side. A hold runs its clock on one side, then the other.": "Vert : de chaque côté. Un gainage tient son chrono d’un côté, puis de l’autre."
+  "Green: done on each side. A hold runs its clock on one side, then the other.": "Vert : de chaque côté. Un gainage tient son chrono d’un côté, puis de l’autre.",
+  "A start weight you typed yourself stays. Nothing reaches her until you save.": "Une charge de départ que tu as saisie toi-même reste. Elle ne reçoit rien tant que tu n’enregistres pas.",
+  "Fill from her tests": "Remplir avec ses tests",
+  "Fill from {name}'s tests": "Remplir avec les tests de {name}",
+  "Fill {n} changes": "Appliquer {n} changements",
+  "LTHR {n} bpm": "LTHR {n} bpm",
+  "sprint {n} W": "sprint {n} W",
+  "sprint {split}": "sprint {split}",
+  "static {time}": "statique {time}",
+  "{name} e1RM {kg} kg": "{name} e1RM {kg} kg",
+  "{name} start {kg} kg ({pct}% e1RM)": "{name} départ {kg} kg ({pct}% e1RM)",
+  "{name} start {kg} kg: kept, you typed it": "{name} départ {kg} kg : gardé, tu l’as saisi",
+  "{name}'s test results are in ({date}).": "Les résultats de tests de {name} sont arrivés ({date}).",
+  "{n} changes": "{n} changements",
+  "{table} table sized from her static {time}": "Table {table} calée sur sa statique {time}"
 }

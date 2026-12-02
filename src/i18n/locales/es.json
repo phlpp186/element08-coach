@@ -1233,5 +1233,19 @@
   "The app block buttons need a Monday.": "Los botones del bloque de la app necesitan un lunes.",
   "until {month}": "hasta {month}",
   "Planned": "Previsto",
-  "Green: done on each side. A hold runs its clock on one side, then the other.": "Verde: por cada lado. Un isométrico corre su tiempo en un lado y luego en el otro."
+  "Green: done on each side. A hold runs its clock on one side, then the other.": "Verde: por cada lado. Un isométrico corre su tiempo en un lado y luego en el otro.",
+  "A start weight you typed yourself stays. Nothing reaches her until you save.": "Un peso inicial que escribiste tú se queda. No le llega nada hasta que guardes.",
+  "Fill from her tests": "Rellenar con sus tests",
+  "Fill from {name}'s tests": "Rellenar con los tests de {name}",
+  "Fill {n} changes": "Aplicar {n} cambios",
+  "LTHR {n} bpm": "LTHR {n} lpm",
+  "sprint {n} W": "sprint {n} W",
+  "sprint {split}": "sprint {split}",
+  "static {time}": "estática {time}",
+  "{name} e1RM {kg} kg": "{name} e1RM {kg} kg",
+  "{name} start {kg} kg ({pct}% e1RM)": "{name} inicio {kg} kg ({pct}% e1RM)",
+  "{name} start {kg} kg: kept, you typed it": "{name} inicio {kg} kg: se queda, lo escribiste tú",
+  "{name}'s test results are in ({date}).": "Llegaron los resultados de los tests de {name} ({date}).",
+  "{n} changes": "{n} cambios",
+  "{table} table sized from her static {time}": "Tabla {table} ajustada a su estática {time}"
 }

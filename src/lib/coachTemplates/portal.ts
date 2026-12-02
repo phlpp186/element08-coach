@@ -168,8 +168,13 @@ export function withBuilderParts(
 ): Pick<BuilderSession, 'exercises' | 'app'> {
   const out = withSessionParts(asPlanned(session), next, opts);
   const byId = new Map(session.exercises.map((e) => [e.id, e]));
+  // The rest of `app` (the template link, a test session's tests, what
+  // "Fill from her tests" completes) is not the parts' to change.
+  const { coachRun: _run, workout: _workout, ...kept } = session.app ?? {};
+  void _run;
+  void _workout;
   const app: SessionExtras = {
-    ...(session.app?.templateRef ? { templateRef: session.app.templateRef } : {}),
+    ...kept,
     ...(out.coachRun ? { coachRun: out.coachRun } : {}),
     ...(out.workout ? { workout: { ...out.workout } } : {}),
   };

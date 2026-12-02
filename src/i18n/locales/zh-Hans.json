@@ -1233,5 +1233,19 @@
   "The app block buttons need a Monday.": "App 训练块的按钮需要选周一。",
   "until {month}": "至 {month}",
   "Planned": "计划中",
-  "Green: done on each side. A hold runs its clock on one side, then the other.": "绿色：每侧都做。静态保持先在一侧计时，再换另一侧。"
+  "Green: done on each side. A hold runs its clock on one side, then the other.": "绿色：每侧都做。静态保持先在一侧计时，再换另一侧。",
+  "A start weight you typed yourself stays. Nothing reaches her until you save.": "你自己填写的起始重量会保留。在你保存之前，她不会收到任何内容。",
+  "Fill from her tests": "用她的测试结果填写",
+  "Fill from {name}'s tests": "用 {name} 的测试结果填写",
+  "Fill {n} changes": "填写 {n} 处更改",
+  "LTHR {n} bpm": "LTHR {n} bpm",
+  "sprint {n} W": "冲刺 {n} W",
+  "sprint {split}": "冲刺 {split}",
+  "static {time}": "静态闭气 {time}",
+  "{name} e1RM {kg} kg": "{name} e1RM {kg} kg",
+  "{name} start {kg} kg ({pct}% e1RM)": "{name} 起始 {kg} kg（{pct}% e1RM）",
+  "{name} start {kg} kg: kept, you typed it": "{name} 起始 {kg} kg：保留，你自己填的",
+  "{name}'s test results are in ({date}).": "{name} 的测试结果已到（{date}）。",
+  "{n} changes": "{n} 处更改",
+  "{table} table sized from her static {time}": "{table} 表已按她的静态闭气 {time} 设定"
 }
