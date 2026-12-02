@@ -56,6 +56,7 @@ export const COACH_EXERCISES: readonly CoachExercise[] = [
   { id: 'assisted-pull-up', media: true },
   { id: 'chin-up', media: true },
   { id: 'lat-pulldown', media: true },
+  { id: 'single-arm-cable-pulldown', media: false, perSide: true },
   { id: 'row', media: true },
   { id: 'barbell-row', media: true },
   { id: 'dumbbell-row', media: false, perSide: true },
