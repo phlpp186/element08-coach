@@ -62,6 +62,7 @@ export const COACH_EXERCISES: readonly CoachExercise[] = [
   { id: 'dumbbell-pullover', media: true },
   { id: 'standing-lat-pushdown', media: true },
   { id: 'face-pull', media: false },
+  { id: 'prone-y-raise', media: false },
   { id: 'chest-supported-row', media: false },
   { id: 'rope-pull', media: false },
   { id: 'plank', media: true },
