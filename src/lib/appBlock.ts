@@ -128,7 +128,9 @@ export interface BlockSource {
 export interface BlockTest {
   id: string;
   name: string;
-  fields: { key: string; unit: string; label?: string }[];
+  /** `pace.sec`: watts her phone also takes as the distance covered in that
+   *  many seconds (the 30 s sprint on an erg without a power read-out). */
+  fields: { key: string; unit: string; label?: string; pace?: { sec?: number } }[];
 }
 
 export interface CoachFor {
@@ -955,12 +957,23 @@ export function phoneStatus(state: HerState | null, rowUpdatedAt: string | null)
 }
 
 /** "95 kg", or "label 52 bpm · label 60 ms" for a test with several fields. */
+/** " (0.14 mi in 30 s)": the distance she typed for a watts field, as her
+ *  erg showed it (the app's distKey "avg_mi", distSecKey "avg_sec"). */
+function typedDistance(f: BlockTest['fields'][number], values: Record<string, number>): string {
+  const sec = f.pace?.sec;
+  if (!sec) return '';
+  const took = values[`${f.key}_sec`] ?? sec;
+  for (const unit of ['mi', 'm'])
+    if (values[`${f.key}_${unit}`] != null) return ` (${values[`${f.key}_${unit}`]} ${unit} in ${took} s)`;
+  return '';
+}
+
 export function testValue(test: BlockTest, values: Record<string, number> | undefined): string | null {
   if (!values) return null;
   const parts = test.fields
     .filter((f) => values[f.key] != null)
     .map((f) => {
-      const v = `${values[f.key]}${f.unit === 'pass' || f.unit === 'split' ? '' : ` ${f.unit}`}`;
+      const v = `${values[f.key]}${f.unit === 'pass' || f.unit === 'split' ? '' : ` ${f.unit}`}${typedDistance(f, values)}`;
       return test.fields.length > 1 && f.label ? `${f.label} ${v}` : v;
     });
   return parts.length ? parts.join(' · ') : null;

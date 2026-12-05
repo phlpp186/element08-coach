@@ -1241,6 +1241,7 @@
   "LTHR {n} bpm": "LTHR {n} bpm",
   "sprint {n} W": "冲刺 {n} W",
   "sprint {split}": "冲刺 {split}",
+  "sprint {dist} in {s} s": "冲刺 {s} 秒内 {dist}",
   "static {time}": "静态闭气 {time}",
   "{name} e1RM {kg} kg": "{name} e1RM {kg} kg",
   "{name} start {kg} kg ({pct}% e1RM)": "{name} 起始 {kg} kg（{pct}% e1RM）",

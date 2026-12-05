@@ -118,6 +118,24 @@ function splitText(split500: number): string {
   return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')} /500 m`;
 }
 
+/** Her sprint typed as a distance (the app's planSprintDistance): in her
+ *  unit, worked out to the test's own time. Her erg shows nothing else, so
+ *  her targets are a distance per rep (Philipp chose this, 2026-12-05). */
+export interface SprintDistance {
+  unit: 'm' | 'mi';
+  dist: number;
+  sec: number;
+}
+
+/** "0.091 mi" to the thousandth, as an erg shows a sprint; "146 m". */
+const distText = (n: number, unit: SprintDistance['unit']) => (unit === 'mi' ? `${n.toFixed(3)} mi` : `${Math.round(n)} m`);
+
+const secText = (sec: number) => (sec >= 60 && sec % 60 === 0 ? `${sec / 60} min` : `${Math.round(sec)} s`);
+
+/** The distance for `sec` seconds at a share of her sprint power: power goes
+ *  with the cube of speed, 90% of it is 96.5% of the distance. */
+const distanceAtPower = (d: SprintDistance, pct: number, sec: number = d.sec) => (d.dist / d.sec) * sec * Math.cbrt(pct / 100);
+
 const clock = (sec: number) => `${Math.floor(sec / 60)}:${String(Math.round(sec) % 60).padStart(2, '0')}`;
 
 /** What the copy reads her numbers from. */
@@ -128,6 +146,7 @@ export interface HerNumbers {
   lthr: number | null;
   sprintAvg: number | null;
   sprintSplit: number | null;
+  sprintDist: SprintDistance | null;
   staticSec: number | null;
 }
 
@@ -135,6 +154,23 @@ const derives = (t: BlockTest): Obj => {
   const d = (t as unknown as { derives?: unknown }).derives;
   return isObj(d) ? d : {};
 };
+
+/** The first round with a distance, as her phone reads it. */
+function sprintDistance(her: HerState | null, tests: BlockTest[]): SprintDistance | null {
+  const t = tests.find((x) => !!derives(x).power);
+  const sec = pos(t?.fields.find((f) => f.key === 'avg')?.pace?.sec);
+  if (!t || !her || sec == null) return null;
+  for (const round of [her.baseline, her.retest]) {
+    const v = round[t.id];
+    if (!v) continue;
+    const took = pos(v.avg_sec);
+    for (const unit of ['m', 'mi'] as const) {
+      const d = pos(v[`avg_${unit}`]);
+      if (d != null) return { unit, dist: took ? (d * sec) / took : d, sec };
+    }
+  }
+  return null;
+}
 
 /** Her numbers from what her phone sent (null when it sent nothing yet).
  *  Results: the first test round, else the retest, as her phone reads them. */
@@ -165,15 +201,24 @@ export function herNumbers(her: HerState | null, tests: BlockTest[]): HerNumbers
     lthr: value((d) => !!d.lthr, 'lthr'),
     sprintAvg: value((d) => !!d.power, 'avg'),
     sprintSplit: value((d) => !!d.power, 'avg_split'),
+    sprintDist: sprintDistance(her, tests),
     staticSec: value((d) => !!d.static, 's'),
   };
 }
 
-const NO_NUMBERS: HerNumbers = { lifts: new Map(), lthr: null, sprintAvg: null, sprintSplit: null, staticSec: null };
+const NO_NUMBERS: HerNumbers = { lifts: new Map(), lthr: null, sprintAvg: null, sprintSplit: null, sprintDist: null, staticSec: null };
 
 /** "250 W", or "1:09 /500 m" when her sprint was entered as a split (her
- *  phone paces those targets by split: power goes with the cube of speed). */
-function powerText(pct: number, n: HerNumbers): string | null {
+ *  phone paces those targets by split: power goes with the cube of speed),
+ *  or "0.091 mi per 30 s" when typed as a distance; a rep of `repSec` reads
+ *  "0.091 mi in 30 s". */
+function powerText(pct: number, n: HerNumbers, repSec?: number): string | null {
+  const d = n.sprintDist;
+  if (d) {
+    return repSec
+      ? `${distText(distanceAtPower(d, pct, repSec), d.unit)} in ${secText(repSec)}`
+      : `${distText(distanceAtPower(d, pct), d.unit)} per ${secText(d.sec)}`;
+  }
   if (n.sprintSplit) return splitText(n.sprintSplit * Math.cbrt(100 / pct));
   if (n.sprintAvg) return `${Math.round((n.sprintAvg * pct) / 100)} W`;
   return null;
@@ -291,7 +336,7 @@ function segmentName(s: Segment, ctx: Ctx): string {
     default: {
       const pct = pos(s.powerPct);
       if (pct != null) {
-        const v = powerText(pct, ctx.numbers);
+        const v = powerText(pct, ctx.numbers, pos(s.sec) ?? undefined);
         const what = fill(ctx.tr('Hard, {pct}% sprint power'), { pct });
         return v ? `${what} (${v})` : what;
       }
@@ -593,7 +638,13 @@ function numbersLine(her: HerState | null, n: HerNumbers, used: Set<string>, tr:
     if (lift) parts.push(`${l.name} e1RM ${fmtKg(Math.round(lift.e1rm * 10) / 10)} kg`);
   }
   if (n.lthr) parts.push(`LTHR ${Math.round(n.lthr)} bpm`);
-  const sprint = n.sprintSplit ? splitText(n.sprintSplit) : n.sprintAvg ? `${Math.round(n.sprintAvg)} W` : null;
+  const sprint = n.sprintDist
+    ? distText(n.sprintDist.dist, n.sprintDist.unit)
+    : n.sprintSplit
+      ? splitText(n.sprintSplit)
+      : n.sprintAvg
+        ? `${Math.round(n.sprintAvg)} W`
+        : null;
   if (sprint) parts.push(fill(tr('30 s sprint {v}'), { v: sprint }));
   if (n.staticSec) parts.push(fill(tr('Dry static {v}'), { v: clock(n.staticSec) }));
   return parts.join(', ');
@@ -793,7 +844,13 @@ export function herNumbersLine(plan: BuilderPlan, her: HerState, tr: (s: string)
   return [
     ...[...n.lifts].map(([lift, l]) => fill(tr('{name} e1RM {kg} kg'), { name: name(lift), kg: fmtKg(Math.round(l.e1rm * 10) / 10) })),
     n.lthr ? fill(tr('LTHR {n} bpm'), { n: Math.round(n.lthr) }) : '',
-    n.sprintSplit ? fill(tr('sprint {split}'), { split: splitText(n.sprintSplit) }) : n.sprintAvg ? fill(tr('sprint {n} W'), { n: Math.round(n.sprintAvg) }) : '',
+    n.sprintDist
+      ? fill(tr('sprint {dist} in {s} s'), { dist: distText(n.sprintDist.dist, n.sprintDist.unit), s: n.sprintDist.sec })
+      : n.sprintSplit
+        ? fill(tr('sprint {split}'), { split: splitText(n.sprintSplit) })
+        : n.sprintAvg
+          ? fill(tr('sprint {n} W'), { n: Math.round(n.sprintAvg) })
+          : '',
     n.staticSec ? fill(tr('static {time}'), { time: clock(n.staticSec) }) : '',
   ]
     .filter(Boolean)

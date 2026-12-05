@@ -1241,6 +1241,7 @@
   "LTHR {n} bpm": "LTHR {n} bpm",
   "sprint {n} W": "스프린트 {n} W",
   "sprint {split}": "스프린트 {split}",
+  "sprint {dist} in {s} s": "스프린트 {s}초에 {dist}",
   "static {time}": "스태틱 {time}",
   "{name} e1RM {kg} kg": "{name} e1RM {kg} kg",
   "{name} start {kg} kg ({pct}% e1RM)": "{name} 시작 {kg} kg ({pct}% e1RM)",

@@ -435,6 +435,21 @@ describe('her side', () => {
     const two = { id: 'h', name: 'Heart', fields: [{ key: 'rest', unit: 'bpm', label: 'Resting' }, { key: 'v', unit: 'ms', label: 'HRV' }] };
     expect(testValue(two, { rest: 52, v: 60 })).toBe('Resting 52 bpm · HRV 60 ms');
   });
+
+  it('shows a sprint typed as a distance as her erg showed it', () => {
+    const sprint = {
+      id: 'sprint_30s',
+      name: '30 s sprint',
+      fields: [
+        { key: 'peak', unit: 'W', label: 'Peak power', pace: {} },
+        { key: 'avg', unit: 'W', label: 'Average power', pace: { sec: 30 } },
+      ],
+    };
+    expect(testValue(sprint, { avg: 1186, avg_split: 66.6, avg_mi: 0.14 })).toBe('Average power 1186 W (0.14 mi in 30 s)');
+    expect(testValue(sprint, { avg: 900, avg_mi: 0.2, avg_sec: 45 })).toBe('Average power 900 W (0.2 mi in 45 s)');
+    expect(testValue(sprint, { avg: 359, avg_m: 151 })).toBe('Average power 359 W (151 m in 30 s)');
+    expect(testValue(sprint, { peak: 900, avg: 720 })).toBe('Peak power 900 W · Average power 720 W');
+  });
 });
 
 describe('saving and creating', () => {

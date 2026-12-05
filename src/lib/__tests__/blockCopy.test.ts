@@ -319,6 +319,33 @@ describe('block to a normal plan', () => {
     expect(s.body).toContain('(90%: 360 W)');
   });
 
+  // Philipp chose 1A + 2B of the app's docs/mockups/sprint-distance-options.html (2026-12-05).
+  it('her sprint typed in miles: a distance per rep, as her phone shows it', () => {
+    const paced = {
+      ...plan,
+      tests: (plan.tests ?? []).map((x) => (x.id === 'sprint' ? { ...x, fields: [{ key: 'avg', unit: 'W', pace: { sec: 30 } }] } : x)),
+    };
+    const miles: HerState = { ...her, baseline: { ...her.baseline, sprint: { avg: 1186, avg_split: 66.6, avg_mi: 0.14 } } };
+    expect(herNumbers(miles, paced.tests ?? []).sprintDist).toEqual({ unit: 'mi', dist: 0.14, sec: 30 });
+    const p = blockToBuilder(paced, opts({ her: miles }));
+    const s = sessionsOf(p).find((x) => x.label === 'Intervals')!;
+    const moves = (s.app?.workout as unknown as { blocks: { moves: { name: string }[] }[] }).blocks[0].moves.map((m) => m.name);
+    // 90% of the power is 96.5% of the distance.
+    expect(moves).toContain('Hard, 90% sprint power (0.135 mi in 30 s)');
+    expect(s.body).toContain('(90%: 0.135 mi per 30 s)');
+    expect(herNumbersLine(p, miles, (x) => x)).toContain('sprint 0.140 mi in 30 s');
+    // Timed over a set distance: 0.20 mi in 45 s is 0.133 mi in 30 s.
+    const timed: HerState = { ...her, baseline: { sprint: { avg: 900, avg_mi: 0.2, avg_sec: 45 } } };
+    expect(herNumbers(timed, paced.tests ?? []).sprintDist?.dist).toBeCloseTo(0.1333, 4);
+    // In metres, metres; a split stays a split.
+    const metres: HerState = { ...her, baseline: { sprint: { avg: 359, avg_m: 151 } } };
+    const ms = sessionsOf(blockToBuilder(paced, opts({ her: metres }))).find((x) => x.label === 'Intervals')!;
+    expect(ms.body).toContain('(90%: 146 m per 30 s)');
+    const split: HerState = { ...her, baseline: { sprint: { avg: 1186, avg_split: 66.6 } } };
+    expect(herNumbers(split, paced.tests ?? []).sprintDist).toBeNull();
+    expect(sessionsOf(blockToBuilder(paced, opts({ her: split }))).find((x) => x.label === 'Intervals')!.body).toContain('(90%: 1:09 /500 m)');
+  });
+
   it('sizes a CO2 table from her dry static, and leaves it as text without one', () => {
     const s = sessionsOf(blockToBuilder(plan, opts())).find((x) => x.sessionType === 'co2_table')!;
     const groups = (s.app?.coachRun?.program as { content: { groups: { blocks: { type: string; seconds: number }[] }[] } }).content.groups;
