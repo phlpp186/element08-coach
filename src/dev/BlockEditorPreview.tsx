@@ -26,6 +26,7 @@ import { BlockEditor, type SaveState } from '../components/block/BlockEditor';
 import { useBlockDraft } from '../components/block/useBlockDraft';
 import { BlockCreateForm } from '../views/BlockCreateView';
 import { blockToBuilder } from '../lib/blockCopy';
+import { withTyped } from '../lib/coachResults';
 import { templateTr } from '../lib/coachTemplates/tr';
 import { newPlanId, upsertPlan } from '../lib/store';
 import { tr } from '../i18n';
@@ -172,6 +173,24 @@ function build(src: BlockSource, prev: BlockPlan | null, name = 'Mia · Toy Bloc
       { id: 'sq3', name: 'Squat 3RM', fields: [{ key: 'kg', unit: 'kg' }], derives: { e1rm: 'squat' } },
       { id: 'rhr', name: 'Resting HR', fields: [{ key: 'bpm', unit: 'bpm' }] },
       { id: 'sta', name: 'Dry static', fields: [{ key: 's', unit: 's' }], derives: { static: true } },
+      {
+        id: 'tt',
+        name: '30 min time trial',
+        fields: [
+          { key: 'power', unit: 'W', label: 'Average power (bike)', card: '30 min bike' },
+          { key: 'lthr', unit: 'bpm', label: 'LTHR', card: 'Threshold heart rate' },
+        ],
+        derives: { lthr: true },
+      },
+      {
+        id: 'sprint',
+        name: '30 s sprint',
+        fields: [
+          { key: 'peak', unit: 'W', label: 'Peak power', card: '30 s sprint, peak', pace: {} },
+          { key: 'avg', unit: 'W', label: 'Average power', card: '30 s sprint, average', pace: { sec: 30 } },
+        ],
+        derives: { power: true },
+      },
     ] as BlockPlan['tests'],
     daily: [
       {
@@ -344,18 +363,20 @@ function PreviewEditor({ service, initial, initiallySent }: { service: BlockServ
       }}
       onDone={() => {}}
       // The copy lands in this browser's plans, opened in the real builder.
-      onCopy={(fromIndex, name, startDate) => {
-        const copy = blockToBuilder(draft.plan!, {
+      onCopy={(fromIndex, name, startDate, typed) => {
+        const phone = sent ? PREVIEW_HER(at) : null;
+        const made = blockToBuilder(draft.plan!, {
           fromIndex,
           startDate,
           name,
           author: 'Preview coach',
-          her: sent ? PREVIEW_HER(at) : null,
+          her: typed ? withTyped(phone, typed) : phone,
           today: todayIso(),
           names: NAMES,
           tr,
           t: templateTr(),
         });
+        const copy = typed ? { ...made, coachResults: typed } : made;
         const rec = upsertPlan({ id: newPlanId(), athleteId: null, plan: copy, updatedAt: '' });
         location.href = `${location.pathname}#/plan/${rec.id}`;
       }}

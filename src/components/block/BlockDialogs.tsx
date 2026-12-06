@@ -5,7 +5,7 @@
  * sessions, or a blank one), the notes and target effort of a session the
  * coach added, and a copy of the block as a normal plan.
  */
-import { useEffect, useMemo, useState, type ReactNode } from 'react';
+import { useMemo, useState } from 'react';
 import {
   blankSession,
   copySession,
@@ -30,37 +30,12 @@ import {
   type SetsItem,
   flatWeeks,
 } from '../../lib/appBlock';
-import { firstCopyWeek } from '../../lib/blockCopy';
+import { firstCopyWeek, testsNumbersLine } from '../../lib/blockCopy';
+import { hasResults, withTyped, type CoachResults } from '../../lib/coachResults';
 import { calendarFormat, DAY_LABELS, formatIso, todayIso } from '../../lib/e08plan';
-import { fill, useT } from '../../i18n';
-
-export function Modal({ title, onClose, children }: { title: string; onClose: () => void; children: ReactNode }) {
-  const t = useT();
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onClose();
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [onClose]);
-  return (
-    <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/50 p-3 sm:items-center" onClick={onClose}>
-      <div
-        role="dialog"
-        aria-modal="true"
-        aria-label={title}
-        className="board max-h-[92vh] w-full max-w-lg space-y-3 overflow-y-auto p-5"
-        onClick={(e) => e.stopPropagation()}
-      >
-        <div className="flex items-start gap-2">
-          <h3 className="min-w-0 flex-1 font-heading text-base text-text">{title}</h3>
-          <button onClick={onClose} className="px-1 text-textDim hover:text-text" aria-label={t('Close')}>
-            ✕
-          </button>
-        </div>
-        {children}
-      </div>
-    </div>
-  );
-}
+import { fill, tr, useT } from '../../i18n';
+import { Modal } from '../Modal';
+import { ResultsForm } from '../plan/ResultsForm';
 
 const lbl = 'mb-1 block text-xs font-bold text-textDim';
 const pill = (on: boolean) => `pill px-2.5 py-1 text-xs ${on ? 'pill-on' : ''}`;
@@ -497,7 +472,11 @@ export function AddSessionDialog({
 const WEEK_DATE_FMT = calendarFormat({ day: 'numeric', month: 'short' });
 
 /** Copy the block into a normal plan for the plan builder, from a week the
- *  coach picks (lib/blockCopy says what changes on the way). */
+ *  coach picks (lib/blockCopy says what changes on the way). While her phone
+ *  has sent no test results the coach can type them, and the copy is made
+ *  with them written in (2A of the app repo's docs/mockups/portal-enter-
+ *  results-options.html, Philipp, 2026-12-06): the way to redo a plan copied
+ *  before copies carried the block's tests. */
 export function CopyPlanDialog({
   plan,
   her,
@@ -510,9 +489,15 @@ export function CopyPlanDialog({
   /** Unsaved changes here: the copy would not match the saved block. */
   dirty: boolean;
   onClose: () => void;
-  onMake: (fromIndex: number, name: string, startDate: string) => void;
+  /** `typed`: her results as the coach typed them, else null. */
+  onMake: (fromIndex: number, name: string, startDate: string, typed: CoachResults | null) => void;
 }) {
   const t = useT();
+  const [typed, setTyped] = useState<CoachResults | null>(null);
+  const [typing, setTyping] = useState(false);
+  const tests = plan.tests ?? [];
+  const canType = tests.length > 0 && !(her && hasResults(her));
+  const numbers = typed ? withTyped(her, typed) : null;
   // The test week too: a new athlete starts with it.
   const weeks = useMemo(() => flatWeeks(plan).filter((w) => !!w.week.weekStart), [plan]);
   const [from, setFrom] = useState(() => {
@@ -521,14 +506,32 @@ export function CopyPlanDialog({
   });
   const week = weeks.find((w) => w.index === from) ?? weeks[0];
   const suggested = fill(t('{name}, from week {n}'), { name: (plan.name ?? '').trim() || t('Plan'), n: week?.number ?? '' });
-  const [typed, setTyped] = useState<string | null>(null);
-  const name = typed ?? suggested;
+  const [nameTyped, setNameTyped] = useState<string | null>(null);
+  const name = nameTyped ?? suggested;
   // Any day (Philipp, 2026-11-29): the block's weeks start on a Monday, the
   // copy moves every session by the same number of days.
   const [startTyped, setStartTyped] = useState<string | null>(null);
   const startDate = startTyped ?? week?.week.weekStart ?? '';
   const moved = !!week && startDate !== week.week.weekStart;
   const ok = !!week && !!name.trim() && /^\d{4}-\d{2}-\d{2}$/.test(startDate) && !dirty;
+
+  // In place of this dialog, not over it: Esc closes one, and what is
+  // picked here stays.
+  if (typing)
+    return (
+      <ResultsForm
+        name={plan.coachFor?.name ?? null}
+        tests={tests}
+        saved={typed ?? undefined}
+        retestWeek={null}
+        saveLabel={t('Use these results')}
+        onClose={() => setTyping(false)}
+        onSave={(r) => {
+          setTyped(r);
+          setTyping(false);
+        }}
+      />
+    );
 
   return (
     <Modal title={t('Copy to a normal plan')} onClose={onClose}>
@@ -537,11 +540,13 @@ export function CopyPlanDialog({
       </p>
       <ul className="list-disc space-y-1 pl-5 text-sm text-textDim">
         <li>
-          {her
-            ? fill(t('Her weights go in as kg, from the numbers her phone sent on {date}. Lifts set by % get ↑ auto: her phone raises them from her logs, except in deload weeks.'), {
-                date: new Date(her.at).toLocaleDateString([], { day: 'numeric', month: 'short' }),
-              })
-            : t('Her phone has not sent her numbers yet, so the lifts keep their % e1RM: fill in the kg yourself.')}
+          {numbers
+            ? t('Her weights go in as kg, from the results you typed. Lifts set by % get ↑ auto: her phone raises them from her logs, except in deload weeks.')
+            : her
+              ? fill(t('Her weights go in as kg, from the numbers her phone sent on {date}. Lifts set by % get ↑ auto: her phone raises them from her logs, except in deload weeks.'), {
+                  date: new Date(her.at).toLocaleDateString([], { day: 'numeric', month: 'short' }),
+                })
+              : t('Her phone has not sent her numbers yet, so the lifts keep their % e1RM: fill in the kg yourself.')}
         </li>
         <li>{t('Lifts, intervals and EQ become fitness programs she starts as before. A CO2 or O2 table is sized from her dry static.')}</li>
         <li>{t('Optional water sessions and the daily mobility list go in each week’s notes.')}</li>
@@ -575,15 +580,36 @@ export function CopyPlanDialog({
       </label>
       <label className="block">
         <span className={lbl}>{t('Name')}</span>
-        <input className="field" value={name} onChange={(e) => setTyped(e.target.value)} />
+        <input className="field" value={name} onChange={(e) => setNameTyped(e.target.value)} />
       </label>
+      {canType && (
+        <div className="space-y-2 border-t border-border pt-3">
+          <div className="flex flex-wrap items-center gap-2 text-sm">
+            <span className="min-w-[12rem] flex-1 text-textDim">
+              {numbers ? t('Her results, typed by you:') : t('Her phone has not sent her test results.')}
+            </span>
+            <button
+              type="button"
+              onClick={() => setTyping(true)}
+              className={`pill px-3 py-1 text-sm ${numbers ? '' : '!border-amber !text-amber'}`}
+            >
+              {numbers ? t('Edit her results') : t('Enter her results')}
+            </button>
+          </div>
+          {numbers && <p className="text-sm text-recover">{testsNumbersLine(tests, numbers, tr)}</p>}
+        </div>
+      )}
       <p className="text-xs text-textDim">{t('Then send it to her from the plan, and take this block off her on her page.')}</p>
       {dirty && <p className="text-sm text-amber">{t('Save your changes first: the copy is made from the saved block.')}</p>}
       <div className="flex justify-end gap-2">
         <button onClick={onClose} className="pill px-3 py-1.5 text-sm">
           {t('Cancel')}
         </button>
-        <button disabled={!ok} onClick={() => week && onMake(week.index, name.trim(), startDate)} className="pill pill-on btn-raised px-4 py-1.5 text-sm">
+        <button
+          disabled={!ok}
+          onClick={() => week && onMake(week.index, name.trim(), startDate, typed)}
+          className="pill pill-on btn-raised px-4 py-1.5 text-sm"
+        >
           {t('Make the plan')}
         </button>
       </div>

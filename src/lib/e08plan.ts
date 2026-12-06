@@ -12,6 +12,7 @@
  * Keep this file in sync if the app bumps PLAN_FILE_VERSION.
  */
 import { tr } from '../i18n';
+import type { CoachResults } from './coachResults';
 
 export const PLAN_FILE_FORMAT = 'e08plan';
 export const PLAN_FILE_VERSION = 1;
@@ -312,6 +313,9 @@ export interface BuilderPlan {
   /** The tests of the app block it was copied from: her phone's "Enter
    *  results" and "Fill from her tests" read them. */
   tests?: PlanTestDef[];
+  /** Her test results as the coach typed them (lib/coachResults): portal
+   *  only, never in the plan file, so her phone does not see them. */
+  coachResults?: CoachResults;
 }
 
 export const MESO_TYPES: MesoType[] = [
@@ -659,8 +663,10 @@ export function copyWeek(week: BuilderWeek): BuilderWeek {
  *  app and to the library. */
 export function copyPlan(plan: BuilderPlan, name: string): BuilderPlan {
   const copySessions = (sessions: BuilderSession[]) => copyWeek({ ...emptyWeek(), sessions }).sessions;
+  // Her typed results stay with her plan: a copy is for someone else.
+  const { coachResults: _typed, ...rest } = plan;
   return {
-    ...plan,
+    ...rest,
     name,
     weeks: plan.weeks.map(copyWeek),
     days: plan.days.map((d) => ({ ...d, id: uid('day'), sessions: copySessions(d.sessions) })),

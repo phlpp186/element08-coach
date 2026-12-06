@@ -575,6 +575,12 @@ describe('a new athlete from the test week (1A + 2A of test-results-options.html
     expect(changes.find((c) => c.kept)).toMatchObject({ week: 1, what: 'Back squat start 50 kg: kept, you typed it' });
   });
 
+  it('copies with results the coach typed (no lifts from her phone): kg from the 3RM, in the description too', () => {
+    const p = blockToBuilder(withTests, opts({ fromIndex: 1, her: results }));
+    expect(session(p, 'Strength A').body).toContain('Back squat: 3 x 5-6, RPE 7, 45-47.5 kg (70-75% e1RM), rest 2:30');
+    expect(p.description).toContain('Her numbers on 2026-11-08: Squat e1RM 64.8 kg, LTHR 166 bpm');
+  });
+
   it('works out e1RMs from a 3RM, and sums her numbers up', () => {
     expect(herNumbers(results, withTests.tests ?? []).lifts.get('back-squat')?.e1rm).toBeCloseTo(64.8);
     expect(herNumbersLine(fresh(), results, (x) => x)).toBe(

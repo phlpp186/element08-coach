@@ -628,15 +628,29 @@ export function firstCopyWeek(weeks: FlatWeek[], today: string): number {
   return i >= 0 ? i : Math.max(0, weeks.length - 1);
 }
 
+/** A lift's name: as her phone sent it, else its test's without "3RM". */
+function liftName(her: HerState | null, tests: BlockTest[], lift: string): string {
+  return (
+    her?.lifts.find((l) => l.id === lift)?.name ??
+    tests.find((t) => derives(t).e1rm === lift)?.name.replace(/\s*3RM$/, '') ??
+    lift
+  );
+}
+
 /** What her numbers were when the copy was made, for the plan's description:
  *  the lifts the copy loads by %, not one an e1RM counts the body in
  *  (weighted pull-up), which no line loads. */
-function numbersLine(her: HerState | null, n: HerNumbers, used: Set<string>, tr: (s: string) => string): string {
+function numbersLine(
+  her: HerState | null,
+  n: HerNumbers,
+  used: Set<string>,
+  tests: BlockTest[],
+  tr: (s: string) => string,
+): string {
   const parts: string[] = [];
-  for (const l of her?.lifts ?? []) {
-    const lift = used.has(l.id) ? n.lifts.get(l.id) : undefined;
-    if (lift) parts.push(`${l.name} e1RM ${fmtKg(Math.round(lift.e1rm * 10) / 10)} kg`);
-  }
+  // A lift's e1RM from her phone, or from a 3RM (typed by the coach).
+  for (const [id, lift] of n.lifts)
+    if (used.has(id)) parts.push(`${liftName(her, tests, id)} e1RM ${fmtKg(Math.round(lift.e1rm * 10) / 10)} kg`);
   if (n.lthr) parts.push(`LTHR ${Math.round(n.lthr)} bpm`);
   const sprint = n.sprintDist
     ? distText(n.sprintDist.dist, n.sprintDist.unit)
@@ -694,7 +708,7 @@ export function blockToBuilder(plan: BlockPlan, opts: CopyOptions): BuilderPlan 
     }
   }
   for (const ph of phases) ph.id = uid('phase');
-  const herLine = numbersLine(opts.her, numbers, ctx.used, opts.tr);
+  const herLine = numbersLine(opts.her, numbers, ctx.used, plan.tests ?? [], opts.tr);
   const at = opts.her?.at ? opts.her.at.slice(0, 10) : '';
   return normalizePlan({
     name: opts.name.trim(),
@@ -835,14 +849,16 @@ export function fillFromTests(
 /** Her numbers in a line for the fill dialog: "Back squat e1RM 64.8 kg ·
  *  LTHR 166 bpm · sprint 278 W · static 3:00". */
 export function herNumbersLine(plan: BuilderPlan, her: HerState, tr: (s: string) => string): string {
-  const tests = (plan.tests ?? []) as unknown as BlockTest[];
+  return testsNumbersLine((plan.tests ?? []) as unknown as BlockTest[], her, tr);
+}
+
+/** The same line from a block's tests ("Copy to a normal plan"). */
+export function testsNumbersLine(tests: BlockTest[], her: HerState, tr: (s: string) => string): string {
   const n = herNumbers(her, tests);
-  const name = (lift: string) =>
-    her.lifts.find((l) => l.id === lift)?.name ??
-    tests.find((t) => derives(t).e1rm === lift)?.name.replace(/\s*3RM$/, '') ??
-    lift;
   return [
-    ...[...n.lifts].map(([lift, l]) => fill(tr('{name} e1RM {kg} kg'), { name: name(lift), kg: fmtKg(Math.round(l.e1rm * 10) / 10) })),
+    ...[...n.lifts].map(([lift, l]) =>
+      fill(tr('{name} e1RM {kg} kg'), { name: liftName(her, tests, lift), kg: fmtKg(Math.round(l.e1rm * 10) / 10) }),
+    ),
     n.lthr ? fill(tr('LTHR {n} bpm'), { n: Math.round(n.lthr) }) : '',
     n.sprintDist
       ? fill(tr('sprint {dist} in {s} s'), { dist: distText(n.sprintDist.dist, n.sprintDist.unit), s: n.sprintDist.sec })

@@ -9,6 +9,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { navigate, setLeaveGuard } from '../hooks/useHashRoute';
 import { tr, useT } from '../i18n';
 import { blockToBuilder } from '../lib/blockCopy';
+import { withTyped, type CoachResults } from '../lib/coachResults';
 import { templateTr } from '../lib/coachTemplates/tr';
 import { todayIso } from '../lib/e08plan';
 import { getAthletes, newPlanId, upsertPlan } from '../lib/store';
@@ -200,20 +201,22 @@ export function BlockEditorView({ cloudPlanId }: { cloudPlanId: string }) {
 
   // A normal plan of the block, saved to the library and opened in the
   // builder; she keeps the block until the coach sends her the copy.
-  const doCopy = (fromIndex: number, name: string, startDate: string) => {
+  const doCopy = (fromIndex: number, name: string, startDate: string, typed: CoachResults | null) => {
     const p = draft.plan;
     if (!p) return;
-    const copy = blockToBuilder(p, {
+    const made = blockToBuilder(p, {
       fromIndex,
       startDate,
       name,
       author: profile?.display_name ?? '',
-      her,
+      her: typed ? withTyped(her, typed) : her,
       today: todayIso(),
       names: draft.info?.exercises,
       tr,
       t: templateTr(),
     });
+    // Kept on the copy, so the retest is typed in the same form there.
+    const copy = typed ? { ...made, coachResults: typed } : made;
     const athleteId = coachFor ? (getAthletes().find((a) => a.studentId === coachFor.studentId)?.id ?? null) : null;
     const rec = upsertPlan({ id: newPlanId(), athleteId, plan: copy, updatedAt: '' });
     void saveToLibrary(rec.id, rec.plan);

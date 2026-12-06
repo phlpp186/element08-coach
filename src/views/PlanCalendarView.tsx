@@ -460,7 +460,12 @@ export function PlanCalendarView({ planId, presetAthleteId }: { planId: string |
         ensurePublished={ensurePublished}
       />
 
-      <FillFromTests plan={plan} assignments={onIt} onFill={(next) => mutate(() => next)} />
+      <FillFromTests
+        plan={plan}
+        assignments={onIt}
+        athleteName={athletes.find((a) => a.id === athleteId)?.name.trim() || null}
+        onFill={(next) => mutate(() => next)}
+      />
 
       {placing && (
         <div className="flex items-center gap-3 rounded-lg border border-accent bg-accent/10 px-3 py-1.5 text-sm">

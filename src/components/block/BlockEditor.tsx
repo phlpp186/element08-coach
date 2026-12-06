@@ -63,6 +63,7 @@ import {
 import { fill, useT } from '../../i18n';
 import type { BlockDraft, DraftStatus } from './useBlockDraft';
 import { AddExerciseDialog, AddSessionDialog, CopyPlanDialog, DayPicker } from './BlockDialogs';
+import type { CoachResults } from '../../lib/coachResults';
 import { SessionEditor } from '../sessions';
 import { HerNumbers, HowItWorks } from './BlockPanels';
 
@@ -151,7 +152,8 @@ export function BlockEditor({
   onSave: () => void;
   onDone: () => void;
   /** Make a normal plan of the block from this week (lib/blockCopy). */
-  onCopy?: (fromIndex: number, name: string, startDate: string) => void;
+  /** `typed`: her results as the coach typed them in the copy dialog. */
+  onCopy?: (fromIndex: number, name: string, startDate: string, typed: CoachResults | null) => void;
 }) {
   const t = useT();
   const plan = draft.plan!;
@@ -303,9 +305,9 @@ export function BlockEditor({
           her={her}
           dirty={draft.dirty}
           onClose={() => setCopying(false)}
-          onMake={(fromIndex, name, startDate) => {
+          onMake={(fromIndex, name, startDate, typed) => {
             setCopying(false);
-            onCopy(fromIndex, name, startDate);
+            onCopy(fromIndex, name, startDate, typed);
           }}
         />
       )}

@@ -130,7 +130,18 @@ export interface BlockTest {
   name: string;
   /** `pace.sec`: watts her phone also takes as the distance covered in that
    *  many seconds (the 30 s sprint on an erg without a power read-out). */
-  fields: { key: string; unit: string; label?: string; pace?: { sec?: number } }[];
+  fields: {
+    key: string;
+    unit: string;
+    label?: string;
+    pace?: { sec?: number };
+    /** Its name on her share card ("30 s sprint, average"). */
+    card?: string;
+    /** Load added to the body (weighted pull-up): no e1RM from it alone. */
+    added?: boolean;
+  }[];
+  /** What the result feeds (the app's PlanTest.derives). */
+  derives?: { e1rm?: string; lthr?: boolean; power?: boolean; static?: boolean };
 }
 
 export interface CoachFor {
