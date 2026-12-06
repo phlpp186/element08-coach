@@ -11,6 +11,7 @@
  * PB should never land above what the coach asked for.
  */
 import { fmtFixed, mToFt, type AthletePB } from './deps';
+import { METRES_PER, type DistanceUnit } from './exercises';
 import {
   blockTarget,
   type CoachTemplate,
@@ -133,6 +134,15 @@ export function formatValue(value: number, unit: TargetUnit, imperial: boolean):
   if (imperial) return `${Math.round(mToFt(value))} ft`;
   const r = Math.round(value * 10) / 10;
   return `${Number.isInteger(r) ? r : fmtFixed(r, 1)} m`;
+}
+
+/** A programme distance's number in its unit, as a field shows it and the
+ *  athlete reads it: "500", "5", "1.5", "3.11". Whole metres; km and miles
+ *  to two decimals at most, with the app's decimal mark. */
+export function distanceNumber(m: number, unit: DistanceUnit): string {
+  if (unit === 'm') return String(Math.round(m));
+  const v = Math.round((m / METRES_PER[unit]) * 100) / 100;
+  return Number.isInteger(v) ? String(v) : fmtFixed(v, 2).replace(/0$/, '');
 }
 
 /** A distance/depth typed in the coach's display unit, back to metres. */

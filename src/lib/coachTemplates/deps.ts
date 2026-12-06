@@ -65,12 +65,14 @@ export interface Workout {
         items: {
           id: string;
           name?: string;
-          measure: 'reps' | 'time';
+          measure: 'reps' | 'time' | 'distance';
           sets: number;
           reps?: number;
           /** Top of a rep range ("8-12"), as the app's SetsItem. */
           repsHigh?: number;
           sec?: number;
+          /** Metres for a 'distance' set (a row, a ride, a run), as the app's SetsItem. */
+          m?: number;
           restSec: number;
           /** The coach's start weight and "↑ auto" step, as the app's SetsItem. */
           startKg?: number;

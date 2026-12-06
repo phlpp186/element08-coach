@@ -38,7 +38,8 @@ import {
   type TemplateBlock,
   type TemplateType,
 } from './model';
-import { formatValue, type ResolvedTarget } from './resolve';
+import { distanceUnitOf } from './exercises';
+import { distanceNumber, formatValue, type ResolvedTarget } from './resolve';
 
 /** lib/season/planWorkout's PLAN_WORKOUT_PREFIX, repeated so this file stays
  *  free of the season code (the coach portal carries a copy of it); a test
@@ -145,6 +146,40 @@ export function blockLines(
   });
 }
 
+/** "500 m", "5 km", "3.11 mi": a programme distance in the unit its
+ *  exercise reads in (exercises.ts distanceUnitOf). */
+export function distanceText(
+  m: number,
+  exerciseId: string | undefined,
+  imperial: boolean,
+  t: Tr,
+): string {
+  const unit = distanceUnitOf(exerciseId, imperial);
+  return t(`deliver.dist.${unit}`, { n: distanceNumber(m, unit) });
+}
+
+/** One programme exercise as the athlete reads it: "Plank 0:45", "10 x
+ *  Push-up", "Row erg 500 m", then its rest. */
+export function programItemText(it: ProgramItem, imperial: boolean, t: Tr): string {
+  const name = it.name.trim();
+  const work =
+    it.reps != null
+      ? t('deliver.reps', { n: repsText(it), what: name })
+      : it.m != null
+        ? t('deliver.programDistance', {
+            name,
+            distance: distanceText(it.m, it.exerciseId, imperial, t),
+          })
+        : t('deliver.programItem', { name, time: formatValue(it.workSec, 's', false) });
+  const sided = it.perSide ? t('deliver.perSide', { what: work }) : work;
+  return it.restSec > 0
+    ? t('deliver.joinRest', {
+        what: sided,
+        rest: t('deliver.restFixed', { time: formatValue(it.restSec, 's', false) }),
+      })
+    : sided;
+}
+
 /** One block as the line a student reads, with this athlete's numbers. */
 export function blockLine(
   b: TemplateBlock,
@@ -195,24 +230,7 @@ export function blockLine(
       break;
     }
     case 'program': {
-      const items = ex.items
-        .map((it) => {
-          const done =
-            it.reps != null
-              ? t('deliver.reps', { n: repsText(it), what: it.name.trim() })
-              : t('deliver.programItem', {
-                  name: it.name.trim(),
-                  time: formatValue(it.workSec, 's', false),
-                });
-          const work = it.perSide ? t('deliver.perSide', { what: done }) : done;
-          return it.restSec > 0
-            ? t('deliver.joinRest', {
-                what: work,
-                rest: t('deliver.restFixed', { time: formatValue(it.restSec, 's', false) }),
-              })
-            : work;
-        })
-        .join(' · ');
+      const items = ex.items.map((it) => programItemText(it, imperial, t)).join(' · ');
       const rounds = b.reps > 1 ? t('deliver.reps', { n: b.reps, what: `[${items}]` }) : items;
       // Only a rest the coach typed: a line cannot tell whether its part is
       // the last, after which the default (programRestAfter) never runs.
@@ -298,9 +316,11 @@ export function programFileFor(
  *
  *  All exercises on the clock: a circuit, each on its own clock, which runs
  *  by itself; the rest after a round's last exercise is the rest between
- *  rounds. Any exercise for repetitions: the athlete has to say when a set is
- *  done, so the part becomes sets, every round listed in turn (one set per
- *  exercise), which the player runs round by round. */
+ *  rounds. Any exercise for repetitions or a distance: the athlete has to say
+ *  when a set is done, so the part becomes sets, every round listed in turn
+ *  (one set per exercise), which the player runs round by round. A distance
+ *  is a 'distance' set in metres, which the player shows in the athlete's
+ *  own unit. */
 export function workoutFor(template: CoachTemplate, id: string): Workout | null {
   const blocks: Workout['blocks'] = [];
   for (const b of template.blocks) {
@@ -334,14 +354,23 @@ export function workoutFor(template: CoachTemplate, id: string): Workout | null 
                 ...liftFields(it),
                 ...side(it),
               }
-            : {
-                ...ref(it),
-                measure: 'time' as const,
-                sets: b.reps,
-                sec: it.workSec,
-                restSec: it.restSec,
-                ...side(it),
-              },
+            : it.m != null
+              ? {
+                  ...ref(it),
+                  measure: 'distance' as const,
+                  sets: b.reps,
+                  m: it.m,
+                  restSec: it.restSec,
+                  ...side(it),
+                }
+              : {
+                  ...ref(it),
+                  measure: 'time' as const,
+                  sets: b.reps,
+                  sec: it.workSec,
+                  restSec: it.restSec,
+                  ...side(it),
+                },
         ],
         ...restAfter,
       });
@@ -349,7 +378,7 @@ export function workoutFor(template: CoachTemplate, id: string): Workout | null 
     }
     // A circuit has no sides, so a programme with a per-side exercise runs as
     // sets too.
-    if (items.some((it) => it.reps != null || it.perSide)) {
+    if (items.some((it) => it.reps != null || it.m != null || it.perSide)) {
       const round = items.map((it) =>
         it.reps != null
           ? {
@@ -364,14 +393,23 @@ export function workoutFor(template: CoachTemplate, id: string): Workout | null 
               ...liftFields(it),
               ...side(it),
             }
-          : {
-              ...ref(it),
-              measure: 'time' as const,
-              sets: 1,
-              sec: it.workSec,
-              restSec: it.restSec,
-              ...side(it),
-            },
+          : it.m != null
+            ? {
+                ...ref(it),
+                measure: 'distance' as const,
+                sets: 1,
+                m: it.m,
+                restSec: it.restSec,
+                ...side(it),
+              }
+            : {
+                ...ref(it),
+                measure: 'time' as const,
+                sets: 1,
+                sec: it.workSec,
+                restSec: it.restSec,
+                ...side(it),
+              },
       );
       blocks.push({
         kind: 'sets',

@@ -16,7 +16,8 @@
  *     dry      a table the breath-hold timer runs: `rows` are the Free
  *              Session's own TrainingBlocks, the block's `reps` its rounds.
  *     program  a fitness programme the fitness timer runs: `items` (a name,
- *              then EITHER work seconds OR `reps`, and rest seconds), the
+ *              then work seconds, OR `reps`, OR metres `m` on a machine or
+ *              a run, and rest seconds), the
  *              block's `reps` its rounds, and optionally `restAfterSec`, the
  *              rest before the next part.
  *   Kinds only older templates hold. They are read, sent and inserted as
@@ -44,7 +45,13 @@
  * app. Imperial is a display concern (resolve.ts formatValue).
  */
 import type { Discipline, LungVolume, SessionTag, TrainingBlock, TrainingMode } from './deps';
-import { isCoachExercise } from './exercises';
+import {
+  defaultDistanceM,
+  distanceSec,
+  isCoachExercise,
+  recognizeExercise,
+  takesDistance,
+} from './exercises';
 
 export const TEMPLATE_FORMAT = 'e08template';
 /** 2 added the type 'general', the 'program' kind and many lines per text
@@ -96,18 +103,23 @@ export const FITNESS_WORKOUTS: {
   },
 ];
 
-/** One exercise of a fitness programme: work on the clock, or a number of
- *  repetitions the athlete ticks off, then rest. */
+/** One exercise of a fitness programme: work on the clock, a number of
+ *  repetitions the athlete ticks off, or a distance, then rest. */
 export interface ProgramItem {
   name: string;
-  /** Work seconds. Kept but not used while `reps` is set, so switching an
-   *  exercise back to time finds its old value. */
+  /** Work seconds. Kept but not used while `reps` or `m` is set, so
+   *  switching an exercise back to time finds its old value. */
   workSec: number;
   /** Set = done for this many repetitions instead of on the clock. */
   reps?: number;
   /** Top of a rep range when `reps` is its bottom ("8-12"): the app's player
    *  counts up to it, as in its own routines (SetsItem.repsHigh). */
   repsHigh?: number;
+  /** Set = done over this many metres instead of on the clock: a row erg,
+   *  bike erg, ski erg or run (exercises.ts takesDistance). Never together
+   *  with `reps`; a reader that finds both keeps the reps. Builds before it
+   *  read such an exercise as a timed one. */
+  m?: number;
   /** 0 = straight into the next exercise. */
   restSec: number;
   /** An exercise from the app's list (exercises.ts): the athlete sees its
@@ -214,6 +226,50 @@ export function repsText(it: Pick<ProgramItem, 'reps' | 'repsHigh'>): string {
     : String(it.reps ?? '');
 }
 
+/** What a programme exercise is done for. */
+export type ProgramMeasure = 'time' | 'reps' | 'distance';
+
+export function programMeasure(it: Pick<ProgramItem, 'reps' | 'm'>): ProgramMeasure {
+  if (it.reps != null) return 'reps';
+  return it.m != null ? 'distance' : 'time';
+}
+
+/** The exercise after a tap on its unit (option A of
+ *  docs/mockups/coach-distance-options.html, Philipp 2026-11-28): time,
+ *  reps, then a distance on a machine or a run, then time again. Its time is
+ *  kept for the way back; new reps are 10, a new distance the machine's
+ *  usual piece. */
+export function nextProgramMeasure(it: ProgramItem): ProgramItem {
+  const { reps: _reps, repsHigh: _high, m: _m, ...rest } = it;
+  void _reps;
+  void _high;
+  void _m;
+  const timed = { ...rest, workSec: rest.workSec > 0 ? rest.workSec : 30 };
+  switch (programMeasure(it)) {
+    case 'time':
+      return { ...rest, reps: 10 };
+    case 'reps':
+      return takesDistance(it.exerciseId) ? { ...rest, m: defaultDistanceM(it.exerciseId) } : timed;
+    case 'distance':
+      return timed;
+  }
+}
+
+/** A programme exercise renamed: the app's exercise while the name is one of
+ *  that exercise's names (`names` gives them in every language the editor
+ *  has), else the coach's own. What it is done for stays: a typo fixed in
+ *  "Row erg" must not throw its 500 m away. */
+export function renamedProgramItem(
+  it: ProgramItem,
+  name: string,
+  names: (id: string) => readonly string[],
+): ProgramItem {
+  const { exerciseId: _was, ...rest } = it;
+  void _was;
+  const id = recognizeExercise(name, names);
+  return id ? { ...rest, name, exerciseId: id } : { ...rest, name };
+}
+
 /** Dry rows are the Free Session's own TrainingBlocks, so a dry part is a
  *  table the timer can run. `holdTarget` (older templates only) replaces the
  *  length of every timed Hold row with the athlete's resolved STA value. */
@@ -304,6 +360,8 @@ export const MAX_PART_TEXT = 2000;
 export const MAX_ITEMS = 20;
 export const MAX_ITEM_SEC = 3600;
 export const MAX_ITEM_REPS = 999;
+/** 100 km, the workout builder's own top. */
+export const MAX_ITEM_M = 100000;
 
 let seq = 0;
 /** Client-side id. Templates are created offline too, so the id cannot wait
@@ -484,7 +542,13 @@ export function validateTemplate(t: CoachTemplate): TemplateIssue[] {
                       it.repsHigh > it.reps &&
                       it.repsHigh <= MAX_ITEM_REPS
                     ))
-                : !(Number.isFinite(it.workSec) && it.workSec > 0 && it.workSec <= MAX_ITEM_SEC)) ||
+                : it.m != null
+                  ? !(Number.isInteger(it.m) && it.m >= 1 && it.m <= MAX_ITEM_M)
+                  : !(
+                      Number.isFinite(it.workSec) &&
+                      it.workSec > 0 &&
+                      it.workSec <= MAX_ITEM_SEC
+                    )) ||
               !(Number.isFinite(it.restSec) && it.restSec >= 0 && it.restSec <= MAX_ITEM_SEC),
           )
         ) {
@@ -603,12 +667,17 @@ function parseExercise(v: unknown): TemplateExercise | null {
           reps != null && typeof io.repsHigh === 'number' && Number.isFinite(io.repsHigh)
             ? Math.min(MAX_ITEM_REPS, Math.round(io.repsHigh))
             : null;
+        const m =
+          reps == null && typeof io.m === 'number' && Number.isFinite(io.m)
+            ? Math.max(0, Math.min(MAX_ITEM_M, Math.round(io.m)))
+            : null;
         items.push({
           name: str(io.name, MAX_NAME),
           workSec: Math.max(0, Math.round(num(io.workSec, 0))),
           restSec: Math.max(0, Math.round(num(io.restSec, 0))),
           ...(reps != null ? { reps } : {}),
           ...(reps != null && high != null && high > reps ? { repsHigh: high } : {}),
+          ...(m != null ? { m } : {}),
           ...(isCoachExercise(str(io.exerciseId)) ? { exerciseId: str(io.exerciseId) } : {}),
           ...liftFields({ reps, startKg: io.startKg, autoStep: io.autoStep }),
           ...(io.perSide === true ? { perSide: true } : {}),
@@ -795,8 +864,13 @@ export function timerSeconds(blocks: TemplateBlock[]): { sec: number; approx: bo
       }
     } else if (ex.kind === 'program') {
       const round = ex.items.reduce((n, it, i) => {
-        if (it.reps != null) approx = true;
-        const work = it.reps != null ? REPS_SET_SEC : it.workSec;
+        if (it.reps != null || it.m != null) approx = true;
+        const work =
+          it.reps != null
+            ? REPS_SET_SEC
+            : it.m != null
+              ? distanceSec(it.exerciseId, it.m)
+              : it.workSec;
         // The last exercise's rest runs between rounds, not after the last.
         return n + work + (i < ex.items.length - 1 ? it.restSec : 0);
       }, 0);

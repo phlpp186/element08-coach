@@ -15,10 +15,15 @@ export interface CoachExercise {
   id: string;
   /** The app has a clip or a photo for it. */
   media: boolean;
+  /** Done on a machine or running (the app's CARDIO_MACHINE): a coach can
+   *  give it a distance. */
+  machine?: CoachMachine;
   /** Done on each side (catalogue perSide): a programme exercise named so
    *  starts with "per side" on. */
   perSide?: true;
 }
+
+export type CoachMachine = 'row' | 'skierg' | 'bike' | 'run';
 
 export const COACH_EXERCISES: readonly CoachExercise[] = [
   { id: 'back-squat', media: true },
@@ -39,6 +44,7 @@ export const COACH_EXERCISES: readonly CoachExercise[] = [
   { id: 'trap-bar-deadlift', media: true },
   { id: 'broad-jump', media: true },
   { id: 'squat-jump', media: false },
+  { id: 'jumping-lunge', media: false },
   { id: 'nordic-curl', media: false },
   { id: 'single-leg-ball-hamstring-curl', media: true, perSide: true },
   { id: 'ffe-split-squat', media: false, perSide: true },
@@ -80,6 +86,7 @@ export const COACH_EXERCISES: readonly CoachExercise[] = [
   { id: 'flutter-kicks', media: true },
   { id: 'crunches', media: true },
   { id: 'sit-up-crossover', media: true },
+  { id: 'crisscross-crunch', media: false },
   { id: 'russian-twist', media: false },
   { id: 'boat-hold', media: true },
   { id: 'windshield-wipers', media: true },
@@ -90,18 +97,22 @@ export const COACH_EXERCISES: readonly CoachExercise[] = [
   { id: 'neck-isometrics', media: false },
   { id: 'burpee', media: false },
   { id: 'bar-facing-burpee', media: true },
+  { id: 'stand-up-lay-down', media: false },
   { id: 'mountain-climbers', media: true },
   { id: 'in-and-out-jump', media: true },
   { id: 'high-knees', media: false },
   { id: 'knee-kicks', media: false },
   { id: 'hand-to-foot-reach', media: false },
   { id: 'ball-slam', media: true },
-  { id: 'ski-erg', media: true },
-  { id: 'ski-erg-straight', media: true },
-  { id: 'stationary-bike', media: true },
-  { id: 'row-erg', media: false },
-  { id: 'bike-erg', media: false },
-  { id: 'run', media: false },
+  { id: 'ski-erg', media: true, machine: 'skierg' },
+  { id: 'ski-erg-straight', media: true, machine: 'skierg' },
+  { id: 'stationary-bike', media: true, machine: 'bike' },
+  { id: 'row-erg', media: false, machine: 'row' },
+  { id: 'bike-erg', media: false, machine: 'bike' },
+  { id: 'run', media: false, machine: 'run' },
+  { id: 'treadmill', media: false, machine: 'run' },
+  { id: 'assault-bike', media: false, machine: 'bike' },
+  { id: 'jump-rope', media: false },
   { id: 'farmer-carry', media: false },
   { id: 'ribcage-stretch', media: true },
   { id: 'diaphragm-stretch', media: false },
@@ -117,6 +128,49 @@ const IDS = new Set(COACH_EXERCISES.map((e) => e.id));
 
 export function isCoachExercise(id: string | null | undefined): boolean {
   return !!id && IDS.has(id);
+}
+
+const MACHINE = new Map(
+  COACH_EXERCISES.filter((e) => e.machine).map((e) => [e.id, e.machine as CoachMachine]),
+);
+
+export function machineOfExercise(id: string | null | undefined): CoachMachine | null {
+  return (id && MACHINE.get(id)) || null;
+}
+
+/** Only a machine or a run takes a distance in a programme: metres mean
+ *  nothing on a plank. */
+export function takesDistance(id: string | null | undefined): boolean {
+  return machineOfExercise(id) != null;
+}
+
+/** A distance as the coach and the athlete read it: metres on a rower, ski
+ *  erg or bike (the monitors show metres), km on a run, miles on a run with
+ *  Display imperial. The app's builder reads the same (cardioExercises
+ *  distUnit; coachExercises.test.ts pins the two together). */
+export type DistanceUnit = 'm' | 'km' | 'mi';
+export const METRES_PER: Record<DistanceUnit, number> = { m: 1, km: 1000, mi: 1609.344 };
+
+export function distanceUnitOf(id: string | null | undefined, imperial: boolean): DistanceUnit {
+  if (machineOfExercise(id) !== 'run') return 'm';
+  return imperial ? 'mi' : 'km';
+}
+
+/** A new distance: a 500 m piece on a rower or ski erg, a kilometre on a
+ *  bike or a run (the builder's defaultMetres). */
+export function defaultDistanceM(id: string | null | undefined): number {
+  const m = machineOfExercise(id);
+  return m === 'bike' || m === 'run' ? 1000 : 500;
+}
+
+/** Seconds a metre takes at an easy pace, for "about N min" (the builder's
+ *  distanceSetSec): 2:00 /500 m rowing, 2:10 on the ski erg, 30 km/h on a
+ *  bike, 6:00 /km running. */
+const SEC_PER_M: Record<CoachMachine, number> = { row: 0.24, skierg: 0.26, bike: 0.12, run: 0.36 };
+
+export function distanceSec(id: string | null | undefined, m: number): number {
+  const machine = machineOfExercise(id);
+  return Math.round(m * (machine ? SEC_PER_M[machine] : SEC_PER_M.row));
 }
 
 const PER_SIDE = new Set(COACH_EXERCISES.filter((e) => e.perSide).map((e) => e.id));

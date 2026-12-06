@@ -98,6 +98,7 @@ export function sessionParts(session: PlannedSession): SessionParts {
           restSec: it.restSec,
           ...(it.measure === 'reps' ? { reps: it.reps ?? 0 } : {}),
           ...(it.measure === 'reps' && it.repsHigh != null ? { repsHigh: it.repsHigh } : {}),
+          ...(it.measure === 'distance' ? { m: it.m ?? 0 } : {}),
           ...listed(it.id),
           ...liftFields(it),
           ...(it.perSide ? { perSide: true } : {}),
