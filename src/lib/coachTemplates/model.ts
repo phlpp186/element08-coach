@@ -45,6 +45,7 @@
  * app. Imperial is a display concern (resolve.ts formatValue).
  */
 import type { Discipline, LungVolume, SessionTag, TrainingBlock, TrainingMode } from './deps';
+import { validHr, type HrTarget } from './hrTarget';
 import {
   defaultDistanceM,
   distanceSec,
@@ -137,6 +138,15 @@ export interface ProgramItem {
    *  clock once per side with a switch between (the player's SetsItem
    *  perSide), reps read "per side". */
   perSide?: boolean;
+  /** A heart-rate zone to hold, on an exercise on the clock (hrTarget.ts):
+   *  her phone shows it on its cardio screen. Kept on reps or a distance, not
+   *  sent there. */
+  hr?: HrTarget;
+}
+
+/** The zone a row sends: only an exercise on the clock has one. */
+export function sentHr(it: Pick<ProgramItem, 'hr' | 'reps' | 'm'>): HrTarget | undefined {
+  return it.hr && it.reps == null && it.m == null ? it.hr : undefined;
 }
 
 /** The rest between two programme sets (different exercises) when the
@@ -681,6 +691,7 @@ function parseExercise(v: unknown): TemplateExercise | null {
           ...(isCoachExercise(str(io.exerciseId)) ? { exerciseId: str(io.exerciseId) } : {}),
           ...liftFields({ reps, startKg: io.startKg, autoStep: io.autoStep }),
           ...(io.perSide === true ? { perSide: true } : {}),
+          ...(validHr(io.hr) ? { hr: validHr(io.hr) } : {}),
         });
       }
       // 0 is kept: it is the coach's "no rest", not the default.

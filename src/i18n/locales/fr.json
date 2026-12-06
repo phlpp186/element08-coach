@@ -1275,5 +1275,14 @@
   "{label}: seconds": "{label} : secondes",
   "{name}'s test results are in (typed by you, {date}).": "Les résultats de tests de {name} sont arrivés (saisis par vous, {date}).",
   "{name}'s test results": "Résultats de tests de {name}",
-  "{unit} in {s} s": "{unit} en {s} s"
+  "{unit} in {s} s": "{unit} en {s} s",
+  "A heart-rate zone: her phone shows her heart rate against it.": "Une zone cardiaque : son téléphone montre sa fréquence cardiaque par rapport à elle.",
+  "From her threshold {bpm} (from her phone, {date}).": "D’après son seuil {bpm} (de son téléphone, {date}).",
+  "From her threshold {bpm} (typed by you, {date}).": "D’après son seuil {bpm} (saisi par vous, {date}).",
+  "No target": "Pas de cible",
+  "No threshold yet: the bpm come with her results.": "Pas encore de seuil : les bpm arrivent avec ses résultats.",
+  "Zone {n} · {bpm}": "Zone {n} · {bpm}",
+  "Zone {n}": "Zone {n}",
+  "Zone": "Zone",
+  "{name}: {bpm}": "{name} : {bpm}"
 }

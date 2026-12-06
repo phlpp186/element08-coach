@@ -1275,5 +1275,14 @@
   "{label}: seconds": "{label}：秒",
   "{name}'s test results are in (typed by you, {date}).": "{name} 的測試結果已有（由你填寫，{date}）。",
   "{name}'s test results": "{name} 的測試結果",
-  "{unit} in {s} s": "{s} 秒 {unit}"
+  "{unit} in {s} s": "{s} 秒 {unit}",
+  "A heart-rate zone: her phone shows her heart rate against it.": "心率區間：她的手機會對照這個區間顯示她的心率。",
+  "From her threshold {bpm} (from her phone, {date}).": "來自她的閾值 {bpm}（來自她的手機，{date}）。",
+  "From her threshold {bpm} (typed by you, {date}).": "來自她的閾值 {bpm}（由你填寫，{date}）。",
+  "No target": "無目標",
+  "No threshold yet: the bpm come with her results.": "尚無閾值：bpm 會隨她的結果出現。",
+  "Zone {n} · {bpm}": "{n} 區 · {bpm}",
+  "Zone {n}": "{n} 區",
+  "Zone": "區間",
+  "{name}: {bpm}": "{name}：{bpm}"
 }

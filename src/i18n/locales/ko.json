@@ -1275,5 +1275,14 @@
   "{label}: seconds": "{label}: 초",
   "{name}'s test results are in (typed by you, {date}).": "{name}의 테스트 결과가 있어요 (직접 입력, {date}).",
   "{name}'s test results": "{name}의 테스트 결과",
-  "{unit} in {s} s": "{s}초에 {unit}"
+  "{unit} in {s} s": "{s}초에 {unit}",
+  "A heart-rate zone: her phone shows her heart rate against it.": "심박 존: 그녀의 휴대폰이 이 존에 맞춰 심박을 보여 줍니다.",
+  "From her threshold {bpm} (from her phone, {date}).": "그녀의 역치 {bpm} 기준 (휴대폰에서, {date}).",
+  "From her threshold {bpm} (typed by you, {date}).": "그녀의 역치 {bpm} 기준 (직접 입력, {date}).",
+  "No target": "목표 없음",
+  "No threshold yet: the bpm come with her results.": "아직 역치가 없어요: bpm은 결과가 들어오면 표시돼요.",
+  "Zone {n} · {bpm}": "존 {n} · {bpm}",
+  "Zone {n}": "존 {n}",
+  "Zone": "존",
+  "{name}: {bpm}": "{name}: {bpm}"
 }

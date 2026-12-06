@@ -9,7 +9,8 @@
  * builder (PlanBuilderView, still reachable with ?classic=1): the plan is the
  * same BuilderPlan, lib/planCalendar only reads and writes it as weeks.
  */
-import { FillFromTests } from '../components/plan/FillFromTests';
+import { FillFromTests, planThreshold, useHerResults } from '../components/plan/FillFromTests';
+import { PlanThresholdContext } from '../components/templates/HrZone';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { flushSync } from 'react-dom';
 import { fill, tr, useT } from '../i18n';
@@ -382,6 +383,10 @@ export function PlanCalendarView({ planId, presetAthleteId }: { planId: string |
   // them (stored under the session ids): say so on a plan that has started.
   const { byCloudPlanId } = useCoachAssignments();
   const onIt = cloudId ? (byCloudPlanId.get(cloudId) ?? []) : [];
+  // Her results, from her phone or typed here: the fill banner and every
+  // heart-rate zone on the plan's rows read them.
+  const herResults = useHerResults(plan.tests?.length ? onIt : []);
+  const threshold = useMemo(() => planThreshold(plan, herResults), [plan, herResults]);
   const liveStart = storedPlan?.startDate ?? '';
   const shift = onIt.length && liveStart && liveStart <= today ? startShiftWeeks(liveStart, plan.startDate) : 0;
   const startMove = shift ? { names: [...new Set(onIt.map((a) => a.studentName))], weeks: shift, was: liveStart } : null;
@@ -422,6 +427,7 @@ export function PlanCalendarView({ planId, presetAthleteId }: { planId: string |
   );
 
   return (
+    <PlanThresholdContext.Provider value={threshold}>
     <main className="mx-auto max-w-[1600px] space-y-3 px-4 py-4">
       <PlanTopBar
         plan={plan}
@@ -462,6 +468,7 @@ export function PlanCalendarView({ planId, presetAthleteId }: { planId: string |
 
       <FillFromTests
         plan={plan}
+        found={herResults}
         assignments={onIt}
         athleteName={athletes.find((a) => a.id === athleteId)?.name.trim() || null}
         onFill={(next) => mutate(() => next)}
@@ -571,5 +578,6 @@ export function PlanCalendarView({ planId, presetAthleteId }: { planId: string |
       {library.dialogs}
       <Toast msg={toast} onClose={closeToast} />
     </main>
+    </PlanThresholdContext.Provider>
   );
 }

@@ -46,6 +46,7 @@ import {
 } from '../../lib/coachTemplates/model';
 import type { BlockType, TrainingBlock } from '../../lib/coachTemplates/deps';
 import { shownName } from '../../lib/typedName';
+import { HrZonePill } from './HrZone';
 import {
   STEP_SEC,
   canProgress,
@@ -576,6 +577,18 @@ function Part({
                 >
                   {t('per side')}
                 </button>
+                {/* A zone only on the clock: her phone holds her heart rate
+                    against it for the row's time (hrTarget.ts). */}
+                {!byReps && it.m == null && (
+                  <HrZonePill
+                    value={it.hr}
+                    onChange={(hr) => {
+                      const { hr: _was, ...rest } = it;
+                      void _was;
+                      set(hr ? { ...rest, hr } : rest);
+                    }}
+                  />
+                )}
                 {x(
                   () => setEx({ ...ex, items: ex.items.filter((_, j) => j !== i) }),
                   t('Remove row'),

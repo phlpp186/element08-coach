@@ -66,6 +66,7 @@ import type { Tr } from './coachTemplates/deliver';
 import type { TrainingBlock } from './coachTemplates/deps';
 import { isCoachExercise } from './coachTemplates/exercises';
 import { AUTO_STEPS, DEFAULT_AUTO_STEP, type ProgramItem, type TemplateBlock } from './coachTemplates/model';
+import { HR_ZONE_COUNT, hrBpmText, type HrTarget } from './coachTemplates/hrTarget';
 import { builderParts, withBuilderParts } from './coachTemplates/portal';
 
 type Obj = Record<string, unknown>;
@@ -313,16 +314,28 @@ interface Segment {
   powerPct?: number;
 }
 
-/** "Zone 4 (158-166 bpm)", "Zone 4" without her threshold. */
-function zoneName(zone: unknown, ctx: Ctx): string | null {
-  const z = num(typeof zone === 'string' ? Number(zone) : zone);
-  if (z == null) return null;
-  return ctx.numbers.lthr ? `Zone ${z} (${zoneText(z, ctx.numbers.lthr)} bpm)` : `Zone ${z}`;
+/** A segment's single zone 1..5 ("2", 2); null for a range or none. */
+function zoneOf(zone: unknown): number | null {
+  const z = num(typeof zone === 'string' && zone.trim() ? Number(zone) : zone);
+  return z != null && Number.isInteger(z) && z >= 1 && z <= HR_ZONE_COUNT ? z : null;
+}
+
+/** "Zone 4": the bpm go on the row as its zone (hrTarget), which her phone
+ *  shows on its cardio screen (Philipp picked 1B + 2A of the app repo's
+ *  docs/mockups/hr-target-options.html, 2026-12-06). */
+function zoneName(zone: unknown): string | null {
+  const z = zoneOf(zone);
+  return z == null ? null : `Zone ${z}`;
+}
+
+/** A row's zone, with her threshold when it is known. */
+function rowHr(zone: number, ctx: Ctx): HrTarget {
+  return { zone, ...(ctx.numbers.lthr ? { lthr: Math.round(ctx.numbers.lthr) } : {}) };
 }
 
 /** A timed segment as a program exercise on the clock, named with its target. */
 function segmentName(s: Segment, ctx: Ctx): string {
-  const zone = zoneName(s.zone, ctx);
+  const zone = zoneName(s.zone);
   const withZone = (what: string) => (zone ? `${what}, ${zone}` : what);
   switch (s.kind) {
     case 'warmup':
@@ -400,8 +413,10 @@ function programParts(workout: unknown, ctx: Ctx): TemplateBlock[] | null {
         .filter((s) => pos(s.sec) != null)
         .map((s): ProgramItem => {
           const name = segmentName(s, ctx);
-          if (s.zone != null || pos(s.powerPct) != null) (ctx.fill.items ??= []).push({ name, seg: { ...s } });
-          return { name, workSec: Math.round(s.sec!), restSec: 0 };
+          // Sprint power is in the name; a zone is the row's own target.
+          if (pos(s.powerPct) != null) (ctx.fill.items ??= []).push({ name, seg: { ...s } });
+          const zone = pos(s.powerPct) == null ? zoneOf(s.zone) : null;
+          return { name, workSec: Math.round(s.sec!), restSec: 0, ...(zone != null ? { hr: rowHr(zone, ctx) } : {}) };
         });
       if (items.length) parts.push(part(1, items));
     } else return null;
@@ -742,6 +757,14 @@ export interface FillChange {
   kept?: boolean;
 }
 
+/** A session with a fitness programme row that has a zone. */
+function hasZones(s: BuilderSession): boolean {
+  if (!s.app?.workout) return false;
+  return builderParts(s).parts.some(
+    (p) => p.exercise.kind === 'program' && p.exercise.items.some((it) => !!it.hr),
+  );
+}
+
 /** Her numbers in the places the copy left without them (CoachFill), each
  *  only while it still reads as the copy wrote it: start weights on the "%
  *  e1RM" lifts where none is set, bpm and watts on lines and timed items,
@@ -752,6 +775,7 @@ export function fillFromTests(
   opts: { author: string; today: string; tr: (s: string) => string; t: Tr },
 ): { plan: BuilderPlan; changes: FillChange[] } {
   const numbers = herNumbers(her, (plan.tests ?? []) as unknown as BlockTest[]);
+  const lthr = numbers.lthr ? Math.round(numbers.lthr) : null;
   const ctx: Ctx = {
     numbers,
     today: opts.today,
@@ -770,7 +794,10 @@ export function fillFromTests(
     week: {
       ...row.week,
       sessions: row.week.sessions.map((session) => {
-        const f = session.app?.coachFill;
+        // A row with a zone takes her threshold wherever it came from: the
+        // copy, or a zone the coach picked on a session of their own.
+        const zoned = hasZones(session);
+        const f = session.app?.coachFill ?? (zoned ? {} : null);
         if (!f) return session;
         const date = addDays(weekMonday(plan, wi), session.dayOfWeek);
         const note = (what: string, kept = false) =>
@@ -812,6 +839,14 @@ export function fillFromTests(
               } else if (it.startKg !== kg) {
                 note(fill(opts.tr('{name} start {kg} kg: kept, you typed it'), { name: it.name, kg: fmtKg(it.startKg) }), true);
               }
+            }
+            // Her new threshold on a row with a zone, from today on: a done
+            // session keeps the bpm she trained to.
+            if (out.hr && lthr != null && out.hr.lthr !== lthr && date >= opts.today) {
+              const hr = { ...out.hr, lthr };
+              out = { ...out, hr };
+              touched = true;
+              note(fill(opts.tr('{name}: {bpm}'), { name: it.name, bpm: hrBpmText(hr) ?? '' }));
             }
             const item = (f.items ?? []).find((x) => x.name === it.name);
             if (item) {

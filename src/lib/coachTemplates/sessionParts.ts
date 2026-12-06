@@ -23,6 +23,7 @@ import {
   type TemplateBlock,
 } from './model';
 import { isCoachExercise } from './exercises';
+import { nameWithoutHr, validHr } from './hrTarget';
 
 /** The rest the workout carries after a part, as the editor keeps it: one
  *  equal to the default (programRestAfter) reads back as the default, so a
@@ -93,7 +94,7 @@ export function sessionParts(session: PlannedSession): SessionParts {
         const rounds = straight ? Math.max(1, b.items[0].sets) : Math.max(1, b.rounds ?? 1);
         const per = straight ? 1 : Math.max(1, Math.round(b.items.length / rounds));
         const items: ProgramItem[] = b.items.slice(0, per).map((it) => ({
-          name: it.name ?? it.id.replace(/^custom:/, ''),
+          name: nameWithoutHr(it.name ?? it.id.replace(/^custom:/, ''), validHr(it.hr)),
           workSec: it.sec ?? 0,
           restSec: it.restSec,
           ...(it.measure === 'reps' ? { reps: it.reps ?? 0 } : {}),
@@ -102,6 +103,7 @@ export function sessionParts(session: PlannedSession): SessionParts {
           ...listed(it.id),
           ...liftFields(it),
           ...(it.perSide ? { perSide: true } : {}),
+          ...(validHr(it.hr) ? { hr: validHr(it.hr) } : {}),
         }));
         parts.push({
           id: `fit-${i}`,
@@ -113,8 +115,9 @@ export function sessionParts(session: PlannedSession): SessionParts {
       }
       if (b.kind !== 'circuit') return;
       const items: ProgramItem[] = b.moves.map((m, mi) => ({
-        name: m.name ?? m.id.replace(/^custom:/, ''),
+        name: nameWithoutHr(m.name ?? m.id.replace(/^custom:/, ''), validHr(m.hr)),
         ...listed(m.id),
+        ...(validHr(m.hr) ? { hr: validHr(m.hr) } : {}),
         workSec: m.sec ?? b.workSec,
         // The rest after a round's last exercise is the round rest.
         restSec: mi === b.moves.length - 1 ? b.roundRestSec : (m.restSec ?? b.restSec),

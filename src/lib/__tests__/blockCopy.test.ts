@@ -529,10 +529,13 @@ describe('a new athlete from the test week (1A + 2A of test-results-options.html
       ],
     });
     expect(session(p, 'Morning: CO2 table').app?.coachFill).toMatchObject({ table: 'co2' });
-    expect(session(p, 'Intervals').app?.coachFill?.items?.map((x) => x.name)).toEqual([
-      'Warm-up, Zone 1',
-      'Hard, 90% sprint power',
-      'Easy, Zone 1',
+    // Sprint power waits in the name; a zone is the row's own target, its
+    // bpm come with her threshold (hr-target-options.html, 1B + 2A).
+    expect(session(p, 'Intervals').app?.coachFill?.items?.map((x) => x.name)).toEqual(['Hard, 90% sprint power']);
+    const zoned = items(session(p, 'Intervals')).filter((x) => x.hr);
+    expect(zoned.map((x) => [x.name, x.hr])).toEqual([
+      ['Warm-up, Zone 1', { zone: 1 }],
+      ['Easy, Zone 1', { zone: 1 }],
     ]);
   });
 
@@ -543,7 +546,13 @@ describe('a new athlete from the test week (1A + 2A of test-results-options.html
     expect(items(a1)[0]).toMatchObject({ exerciseId: 'back-squat', startKg: 45, autoStep: 2.5 });
     expect(a1.body).toContain('Back squat: 3 x 5-6, RPE 7, 45-47.5 kg (70-75% e1RM), rest 2:30');
     expect(a1.body).toContain('Zone 2 bike: 10 min after (Zone 2: 134-148 bpm)');
-    expect(items(a1).find((x) => x.name.startsWith('Zone 2'))?.name).toBe('Zone 2 (134-148 bpm)');
+    expect(items(a1).find((x) => x.name === 'Zone 2')?.hr).toEqual({ zone: 2, lthr: 166 });
+    expect(changes.some((c) => c.what === 'Zone 2: 134-148 bpm')).toBe(true);
+    // Her phone gets the bpm in the name too, for an app without the zone screen.
+    const sent = (a1.app?.workout as unknown as { blocks: { items?: { name: string; hr?: unknown }[] }[] }).blocks
+      .flatMap((b) => b.items ?? [])
+      .find((x) => x.hr);
+    expect(sent).toMatchObject({ name: 'Zone 2 (134-148 bpm)', hr: { zone: 2, lthr: 166 } });
     const iv = session(filled, 'Intervals');
     expect(items(iv).map((x) => x.name)).toContain('Hard, 90% sprint power (250 W)');
     // The table is sized from her 3:00 static: holds of 1:30.
@@ -554,6 +563,32 @@ describe('a new athlete from the test week (1A + 2A of test-results-options.html
     expect(changes.some((c) => c.what === 'CO2 table sized from her static 3:00')).toBe(true);
     // Filled once: nothing left to fill.
     expect(fillFromTests(filled, results, fillOpts).changes.filter((c) => !c.kept)).toEqual([]);
+  });
+
+  it("gives every zone row her threshold, and her new one after it changes, from today on", () => {
+    // A session the coach built: a zone row, no notes from the copy.
+    const own = fresh();
+    own.phases = own.phases.map((ph) => ({
+      ...ph,
+      weeks: ph.weeks.map((w) => ({
+        ...w,
+        sessions: w.sessions.map((x) =>
+          x.label === 'Strength A' && x.app ? { ...x, app: { ...x.app, coachFill: undefined } } : x,
+        ),
+      })),
+    }));
+    const first = fillFromTests(own, results, fillOpts).plan;
+    const zones = (p: ReturnType<typeof fresh>) =>
+      sessionsOf(p).flatMap((x) => items(x).filter((it) => it.hr).map((it) => it.hr!.lthr));
+    expect(zones(first).length).toBeGreaterThan(4);
+    expect(new Set(zones(first))).toEqual(new Set([166]));
+    // A new threshold on 23 Nov: done weeks keep 166, the rest take 170.
+    const retest = { ...results, baseline: { ...results.baseline, tt: { lthr: 170 } } };
+    const { plan: later, changes } = fillFromTests(first, retest, { ...fillOpts, today: '2026-11-23' });
+    expect(new Set(zones(later))).toEqual(new Set([166, 170]));
+    const moved = changes.filter((c) => c.what.endsWith('bpm') && !c.kept);
+    expect(moved.every((c) => c.date >= '2026-11-23')).toBe(true);
+    expect(moved.length).toBeGreaterThan(0);
   });
 
   it('keeps a start weight or a line the coach changed', () => {

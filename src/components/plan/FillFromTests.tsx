@@ -15,16 +15,18 @@
 import { useEffect, useMemo, useState } from 'react';
 import { fill, tr, useT } from '../../i18n';
 import { herState, type BlockTest, type HerState } from '../../lib/appBlock';
-import { fillFromTests, herNumbersLine, type FillChange } from '../../lib/blockCopy';
+import { fillFromTests, herNumbers, herNumbersLine, type FillChange } from '../../lib/blockCopy';
 import { hasResults, herFromTyped, pickHer, type CoachResults } from '../../lib/coachResults';
 import { templateTr } from '../../lib/coachTemplates/tr';
 import { calendarFormat, DAY_LABELS, dowOf, formatIso, todayIso, type BuilderPlan } from '../../lib/e08plan';
 import { listCompletions, subscribeToTables, unsubscribeChannel } from '../../lib/supabase/coachData';
 import { calWeeks } from '../../lib/planCalendar';
 import { Modal } from '../Modal';
+import type { PlanThreshold } from '../templates/HrZone';
 import { ResultsForm } from './ResultsForm';
 
 const DATE_FMT = calendarFormat({ weekday: 'short', day: 'numeric', month: 'short' });
+const DAY_FMT = calendarFormat({ day: 'numeric', month: 'short' });
 
 /** The ISO day of an instant, on the coach's clock. */
 function localDay(at: string): string {
@@ -40,12 +42,12 @@ function retestWeekOf(plan: BuilderPlan): number | null {
   return i >= 0 ? i + 1 : null;
 }
 
-type Found = { name: string; her: HerState } | null;
+export type Found = { name: string; her: HerState } | null;
 
 /** The first athlete on the plan whose phone sent test results; null when
  *  none did, undefined while that is not known (loading, offline): "nothing
  *  from her phone" is only said when her phone was asked. */
-function useHerResults(assignments: { id: string; studentName: string }[]): Found | undefined {
+export function useHerResults(assignments: { id: string; studentName: string }[]): Found | undefined {
   const [found, setFound] = useState<{ key: string; value: Found | undefined }>({ key: '', value: null });
   // The list is rebuilt on every render of the builder; its ids are what count.
   const key = assignments.map((a) => `${a.id}:${a.studentName}`).join(',');
@@ -93,13 +95,32 @@ function useHerResults(assignments: { id: string; studentName: string }[]): Foun
   return found.key === key ? found.value : undefined;
 }
 
+/** Her threshold on the plan, for the heart-rate zones on its rows
+ *  (HrZone): from the results the fill uses, typed or from her phone. */
+export function planThreshold(plan: BuilderPlan, found: Found | undefined): PlanThreshold | null {
+  if (!plan.tests?.length) return null;
+  const picked = pickHer(found?.her ?? null, plan.coachResults);
+  const lthr = picked ? herNumbers(picked.her, plan.tests as unknown as BlockTest[]).lthr : null;
+  if (!picked || !lthr) return null;
+  const at = localDay(picked.her.at);
+  return {
+    bpm: Math.round(lthr),
+    typed: picked.typed,
+    date: /^\d{4}-\d{2}-\d{2}$/.test(at) ? formatIso(DAY_FMT, at) : at,
+  };
+}
+
 export function FillFromTests({
   plan,
+  found,
   assignments,
   athleteName,
   onFill,
 }: {
   plan: BuilderPlan;
+  /** Her phone's results (useHerResults, called by the plan page, which
+   *  shares them with the rows' zones). */
+  found: Found | undefined;
   /** The athletes on this plan (its assignments). */
   assignments: { id: string; studentName: string }[];
   /** The athlete the plan is for on this computer, before it is sent. */
@@ -107,7 +128,6 @@ export function FillFromTests({
   onFill: (next: BuilderPlan) => void;
 }) {
   const t = useT();
-  const found = useHerResults(plan.tests?.length ? assignments : []);
   const [open, setOpen] = useState(false);
   const [typing, setTyping] = useState(false);
   const picked = useMemo(() => pickHer(found?.her ?? null, plan.coachResults), [found, plan.coachResults]);

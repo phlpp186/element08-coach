@@ -8,7 +8,8 @@
  * parts of the app's models (element08-app/src/lib/models/types.ts) these
  * files touch: keep the values equal to the app's.
  */
-// (sessionParts.ts, week.ts and weekDrafts.ts are shared too.)
+// (sessionParts.ts, week.ts, weekDrafts.ts, exercises.ts and hrTarget.ts are shared too.)
+import type { HrTarget } from './hrTarget';
 export type { AthletePB } from '../supabase/athleteProfileCloud';
 
 export type LungVolume = 'FL' | 'FRC' | 'RV';
@@ -52,7 +53,8 @@ export interface Workout {
   blocks: (
     | {
         kind: 'circuit';
-        moves: { id: string; name?: string; sec?: number; restSec?: number }[];
+        /** `hr`: a coach's heart-rate zone on the move (hrTarget.ts). */
+        moves: { id: string; name?: string; sec?: number; restSec?: number; hr?: HrTarget }[];
         workSec: number;
         restSec: number;
         rounds: number;
@@ -79,6 +81,8 @@ export interface Workout {
           autoStep?: number;
           /** Done on each side, as the app's SetsItem. */
           perSide?: boolean;
+          /** A coach's heart-rate zone on a 'time' set, as the app's SetsItem. */
+          hr?: HrTarget;
         }[];
         rounds?: number;
         restAfterSec?: number;

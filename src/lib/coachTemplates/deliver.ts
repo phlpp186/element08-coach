@@ -31,6 +31,7 @@ import {
   programRestAfter,
   newId,
   repsText,
+  sentHr,
   textLines,
   type CoachTemplate,
   type ProgramItem,
@@ -39,6 +40,7 @@ import {
   type TemplateType,
 } from './model';
 import { distanceUnitOf } from './exercises';
+import { nameWithHr } from './hrTarget';
 import { distanceNumber, formatValue, type ResolvedTarget } from './resolve';
 
 /** lib/season/planWorkout's PLAN_WORKOUT_PREFIX, repeated so this file stays
@@ -335,6 +337,12 @@ export function workoutFor(template: CoachTemplate, id: string): Workout | null 
       return { id: it.exerciseId ?? `custom:${clean.toLowerCase()}`, name: clean };
     };
     const side = (it: ProgramItem) => (it.perSide ? { perSide: true } : {});
+    // A zone on an exercise on the clock: the bpm in the name too, for an app
+    // that does not show the zone itself (hrTarget.ts).
+    const zone = (it: ProgramItem) => {
+      const hr = sentHr(it);
+      return hr ? { name: nameWithHr(ref(it).name, hr), hr: { ...hr } } : {};
+    };
     // One exercise: its rounds are its sets ("Set 2 of 3"), as in the app's
     // own workouts and blocks; written round by round, each round read "Set 1
     // of 1". Every build plays straight sets.
@@ -365,6 +373,7 @@ export function workoutFor(template: CoachTemplate, id: string): Workout | null 
                 }
               : {
                   ...ref(it),
+                  ...zone(it),
                   measure: 'time' as const,
                   sets: b.reps,
                   sec: it.workSec,
@@ -404,6 +413,7 @@ export function workoutFor(template: CoachTemplate, id: string): Workout | null 
               }
             : {
                 ...ref(it),
+                ...zone(it),
                 measure: 'time' as const,
                 sets: 1,
                 sec: it.workSec,
@@ -422,7 +432,7 @@ export function workoutFor(template: CoachTemplate, id: string): Workout | null 
     const last = items[items.length - 1];
     blocks.push({
       kind: 'circuit',
-      moves: items.map((it) => ({ ...ref(it), sec: it.workSec, restSec: it.restSec })),
+      moves: items.map((it) => ({ ...ref(it), ...zone(it), sec: it.workSec, restSec: it.restSec })),
       // Builds that do not know per-move clocks run every move on these.
       workSec: items[0].workSec,
       restSec: items[0].restSec,

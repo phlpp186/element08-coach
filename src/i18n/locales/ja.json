@@ -1275,5 +1275,14 @@
   "{label}: seconds": "{label}: 秒",
   "{name}'s test results are in (typed by you, {date}).": "{name}のテスト結果があります（あなたが入力、{date}）。",
   "{name}'s test results": "{name}のテスト結果",
-  "{unit} in {s} s": "{s}秒で{unit}"
+  "{unit} in {s} s": "{s}秒で{unit}",
+  "A heart-rate zone: her phone shows her heart rate against it.": "心拍ゾーン: 彼女のスマホがこのゾーンと比べて心拍を表示します。",
+  "From her threshold {bpm} (from her phone, {date}).": "彼女の閾値 {bpm} から（スマホから、{date}）。",
+  "From her threshold {bpm} (typed by you, {date}).": "彼女の閾値 {bpm} から（あなたが入力、{date}）。",
+  "No target": "目標なし",
+  "No threshold yet: the bpm come with her results.": "閾値はまだありません: bpmは結果が入ると表示されます。",
+  "Zone {n} · {bpm}": "ゾーン{n} · {bpm}",
+  "Zone {n}": "ゾーン{n}",
+  "Zone": "ゾーン",
+  "{name}: {bpm}": "{name}: {bpm}"
 }

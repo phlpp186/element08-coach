@@ -1275,5 +1275,14 @@
   "{label}: seconds": "{label}: วินาที",
   "{name}'s test results are in (typed by you, {date}).": "ผลทดสอบของ {name} มาแล้ว (คุณใส่เอง {date})",
   "{name}'s test results": "ผลทดสอบของ {name}",
-  "{unit} in {s} s": "{unit} ใน {s} วินาที"
+  "{unit} in {s} s": "{unit} ใน {s} วินาที",
+  "A heart-rate zone: her phone shows her heart rate against it.": "โซนอัตราการเต้นหัวใจ: มือถือของเธอแสดงชีพจรเทียบกับโซนนี้",
+  "From her threshold {bpm} (from her phone, {date}).": "จากค่าเธรชโฮลด์ของเธอ {bpm} (จากมือถือของเธอ {date})",
+  "From her threshold {bpm} (typed by you, {date}).": "จากค่าเธรชโฮลด์ของเธอ {bpm} (คุณใส่เอง {date})",
+  "No target": "ไม่มีเป้าหมาย",
+  "No threshold yet: the bpm come with her results.": "ยังไม่มีค่าเธรชโฮลด์: bpm จะมาพร้อมผลของเธอ",
+  "Zone {n} · {bpm}": "โซน {n} · {bpm}",
+  "Zone {n}": "โซน {n}",
+  "Zone": "โซน",
+  "{name}: {bpm}": "{name}: {bpm}"
 }
