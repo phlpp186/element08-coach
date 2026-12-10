@@ -16,6 +16,7 @@ import {
   normDose,
   sessionExtras,
   uid,
+  runMark,
   type BuilderSession,
   type BuilderWeek,
   type DosePart,
@@ -194,11 +195,10 @@ function tplExercises(input: unknown): WeekTemplateSession['exercises'] {
     .filter((x): x is { description: string } => !!x && typeof (x as { description?: unknown }).description === 'string')
     .map((x) => {
       const dose = normDose((x as { dose?: unknown }).dose);
-      const run = (x as { run?: unknown }).run;
       return {
         description: x.description,
         ...(dose ? { dose } : {}),
-        ...(run === 'dry' || run === 'program' ? { run } : {}),
+        ...runMark((x as { run?: unknown }).run),
       };
     });
 }

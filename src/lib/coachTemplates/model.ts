@@ -9,12 +9,16 @@
  *   name, type (dry | pool | depth | fitness | general), target effort 1-10,
  *   notes for the athlete, what to report back (ask), and `blocks`: its PARTS,
  *   run in the order they are stored. A part is a TemplateBlock whose
- *   `exercise.kind` says what it is. Any type may hold any mix of the three
+ *   `exercise.kind` says what it is. Any type may hold any mix of the four
  *   kinds a coach can add:
  *     text     exercises as free text, ONE PER LINE of `text`. Each line
  *              becomes one tick-box line of the athlete's session.
  *     dry      a table the breath-hold timer runs: `rows` are the Free
  *              Session's own TrainingBlocks, the block's `reps` its rounds.
+ *     breath   breathwork the timer runs in its breathing mode: `rows` read
+ *              Rest = inhale, Hold = hold, Recover = exhale, the block's
+ *              `reps` the breaths. Never mixed into the dry table: there a
+ *              4 s breath would be announced and counted as a hold.
  *     program  a fitness programme the fitness timer runs: `items` (a name,
  *              then work seconds, OR `reps`, OR metres `m` on a machine or
  *              a run, and rest seconds), the
@@ -31,7 +35,8 @@
  *
  * Sending and inserting into a plan: deliver.ts and planInsert.ts turn a
  * template into plain PlannedSessions (text lines, plus the table as
- * coachRun.program and the programme as `workout`). Nothing relative ever
+ * coachRun.program, the breathwork as coachRun.breath and the programme as
+ * `workout`). Nothing relative ever
  * reaches a student: PB targets of older templates are resolved per athlete
  * first (resolve.ts).
  *
@@ -292,6 +297,7 @@ export type TemplateExercise =
       holdTarget: TemplateTarget | null;
       lungVol: LungVolume | null;
     }
+  | { kind: 'breath'; rows: TrainingBlock[] }
   | {
       kind: 'program';
       items: ProgramItem[];
@@ -303,8 +309,15 @@ export type TemplateExercise =
   | { kind: 'text'; text: string };
 
 /** The kinds a coach adds in the editor. */
-export type PartKind = 'text' | 'dry' | 'program';
-export const PART_KINDS: PartKind[] = ['text', 'dry', 'program'];
+export type PartKind = 'text' | 'dry' | 'breath' | 'program';
+export const PART_KINDS: PartKind[] = ['text', 'dry', 'breath', 'program'];
+
+/** The kinds that give the athlete a start button and a timer. */
+export type TimerKind = Exclude<PartKind, 'text'>;
+export const TIMER_KINDS: TimerKind[] = ['dry', 'breath', 'program'];
+
+export const isTimerKind = (kind: string): kind is TimerKind =>
+  (TIMER_KINDS as string[]).includes(kind);
 
 /** True for a part only older templates hold: read-only in the editor. */
 export function isLegacyExercise(ex: TemplateExercise): boolean {
@@ -361,6 +374,11 @@ export interface CoachTemplate {
 }
 
 export const MAX_REPS = 50;
+/** Breaths in one breathwork set: a 10 s breath for 10 minutes is 60 of them,
+ *  and the training file holds up to 99 rounds. */
+export const MAX_BREATHS = 99;
+/** A breath or a hold between two breaths, in seconds. */
+export const MAX_BREATH_SEC = 600;
 export const MAX_BLOCKS = 20;
 export const MAX_PCT = 150;
 export const MAX_NAME = 80;
@@ -385,7 +403,64 @@ export function newId(prefix: string, now = Date.now()): string {
 
 export const DEFAULT_ASK: TemplateAsk = { effort: true, eq: false, notes: true };
 
-/** What "+ Exercise", "+ Dry table" and "+ Fitness" add. */
+/** What "+ Exercise", "+ Dry table", "+ Breathwork" and "+ Fitness" add. */
+const inhale = (seconds: number): TrainingBlock => ({ type: 'Rest', seconds });
+const hold = (seconds: number): TrainingBlock => ({ type: 'Hold', seconds });
+const exhale = (seconds: number): TrainingBlock => ({ type: 'Recover', seconds });
+
+/** The rows a breath is made of, and what each is called there. */
+export const BREATH_ROWS = { Rest: 'Inhale', Hold: 'Hold', Recover: 'Exhale' } as const;
+export type BreathRow = keyof typeof BREATH_ROWS;
+
+export const isBreathRow = (r: TrainingBlock): boolean => r.type in BREATH_ROWS;
+
+/** Ready patterns a coach can start from, about five minutes each. `id` is
+ *  the editors' name for it; its seconds ("4-8") are read off the rows. */
+export type BreathPatternId = 'calm' | 'even' | '478' | 'box' | 'triangle';
+export const BREATH_PATTERNS: { id: BreathPatternId; reps: number; rows: TrainingBlock[] }[] = [
+  { id: 'calm', reps: 25, rows: [inhale(4), exhale(8)] },
+  { id: 'even', reps: 30, rows: [inhale(5), exhale(5)] },
+  { id: '478', reps: 16, rows: [inhale(4), hold(7), exhale(8)] },
+  { id: 'box', reps: 15, rows: [inhale(5), hold(5), exhale(5), hold(5)] },
+  { id: 'triangle', reps: 17, rows: [inhale(6), exhale(6), hold(6)] },
+];
+
+/** "4-7-8": a breath's seconds, as divers write a pattern. */
+export const breathSeconds = (rows: TrainingBlock[]): string =>
+  rows.map((r) => r.seconds).join('-');
+
+/** The pattern a set's rows are, whatever its number of breaths. */
+export function breathPatternOf(rows: TrainingBlock[]): BreathPatternId | null {
+  const key = (rs: TrainingBlock[]) => rs.map((r) => `${r.type}${r.seconds}`).join();
+  return BREATH_PATTERNS.find((p) => key(p.rows) === key(rows))?.id ?? null;
+}
+
+/** A breathwork set on a pattern, for as long as the set ran before. */
+export function withBreathPattern(b: TemplateBlock, id: BreathPatternId): TemplateBlock {
+  const p = BREATH_PATTERNS.find((x) => x.id === id);
+  if (!p || b.exercise.kind !== 'breath') return b;
+  const rows = p.rows.map((r) => ({ ...r }));
+  return withBreathTime(
+    { ...b, exercise: { kind: 'breath', rows } },
+    timerSeconds([b]).sec || p.reps * rowsSec(rows),
+  );
+}
+
+/** A breathwork set with as many whole breaths as fit `sec` best. */
+export function withBreathTime(b: TemplateBlock, sec: number): TemplateBlock {
+  if (b.exercise.kind !== 'breath') return b;
+  const one = rowsSec(b.exercise.rows);
+  if (one <= 0) return b;
+  return { ...b, reps: Math.max(1, Math.min(MAX_BREATHS, Math.round(sec / one))) };
+}
+
+const rowsSec = (rows: TrainingBlock[]): number =>
+  rows.reduce((n, r) => n + Math.max(0, r.seconds), 0);
+
+/** The most rounds a part can have. */
+export const maxRounds = (ex: TemplateExercise): number =>
+  ex.kind === 'breath' ? MAX_BREATHS : MAX_REPS;
+
 export function defaultPart(kind: PartKind): TemplateExercise {
   switch (kind) {
     case 'text':
@@ -400,13 +475,16 @@ export function defaultPart(kind: PartKind): TemplateExercise {
         holdTarget: null,
         lungVol: null,
       };
+    case 'breath':
+      return { kind: 'breath', rows: BREATH_PATTERNS[0].rows.map((r) => ({ ...r })) };
     case 'program':
       return { kind: 'program', items: [{ name: '', workSec: 45, restSec: 15 }] };
   }
 }
 
 export function newPart(kind: PartKind): TemplateBlock {
-  return { id: newId('b'), name: '', reps: kind === 'text' ? 1 : 3, exercise: defaultPart(kind) };
+  const reps = kind === 'text' ? 1 : kind === 'breath' ? BREATH_PATTERNS[0].reps : 3;
+  return { id: newId('b'), name: '', reps, exercise: defaultPart(kind) };
 }
 
 /** A new template: one empty Exercises part, since most templates are text
@@ -509,7 +587,7 @@ export function validateTemplate(t: CoachTemplate): TemplateIssue[] {
   }
   for (const b of t.blocks) {
     const ex = b.exercise;
-    if (!(Number.isInteger(b.reps) && b.reps >= 1 && b.reps <= MAX_REPS)) {
+    if (!(Number.isInteger(b.reps) && b.reps >= 1 && b.reps <= maxRounds(ex))) {
       out.push({ code: 'reps', blockId: b.id });
     }
     switch (ex.kind) {
@@ -535,6 +613,14 @@ export function validateTemplate(t: CoachTemplate): TemplateIssue[] {
         }
         if (ex.holdTarget && !targetOk(ex.holdTarget)) {
           out.push({ code: 'target', blockId: b.id });
+        }
+        break;
+      case 'breath':
+        if (
+          ex.rows.length === 0 ||
+          ex.rows.some((r) => !isBreathRow(r) || !(r.seconds >= 1 && r.seconds <= MAX_BREATH_SEC))
+        ) {
+          out.push({ code: 'dryRows', blockId: b.id });
         }
         break;
       case 'program':
@@ -660,6 +746,8 @@ function parseExercise(v: unknown): TemplateExercise | null {
         holdTarget: parseTarget(o.holdTarget),
         lungVol: o.lungVol === 'FL' || o.lungVol === 'FRC' || o.lungVol === 'RV' ? o.lungVol : null,
       };
+    case 'breath':
+      return { kind: 'breath', rows: parseRows(o.rows).filter(isBreathRow) };
     case 'fitness': {
       const w = FITNESS_WORKOUTS.find((x) => x.id === o.workout)?.id ?? null;
       return { kind: 'fitness', workout: w, text: str(o.text) };
@@ -727,12 +815,17 @@ export function parseTemplate(v: unknown): CoachTemplate | null {
     for (const b of o.blocks) {
       if (!b || typeof b !== 'object') continue;
       const bo = b as Record<string, unknown>;
-      const exercise = parseExercise(bo.exercise);
+      let exercise = parseExercise(bo.exercise);
       if (!exercise) continue;
+      // A breathing table saved as a template before there was a breathwork
+      // part: a dry table of a template in breathing mode.
+      if (exercise.kind === 'dry' && o.trainingMode === 'breathwork') {
+        exercise = { kind: 'breath', rows: exercise.rows.filter(isBreathRow) };
+      }
       blocks.push({
         id: typeof bo.id === 'string' && bo.id ? bo.id : newId('b'),
         name: str(bo.name, MAX_NAME),
-        reps: Math.max(1, Math.min(MAX_REPS, Math.round(num(bo.reps, 1)))),
+        reps: Math.max(1, Math.min(maxRounds(exercise), Math.round(num(bo.reps, 1)))),
         exercise,
       });
     }
@@ -752,9 +845,9 @@ export function parseTemplate(v: unknown): CoachTemplate | null {
       notes: ask.notes !== false,
     },
     notes: str(o.notes, 2000),
-    ...(o.trainingMode === 'static' ||
-    o.trainingMode === 'breathwork' ||
-    o.trainingMode === 'device'
+    // Not 'breathwork': its tables are breath parts now, and a dry table
+    // added beside them must run as a table.
+    ...(o.trainingMode === 'static' || o.trainingMode === 'device'
       ? { trainingMode: o.trainingMode }
       : {}),
     ...(typeof o.sessionTag === 'string' ? { sessionTag: o.sessionTag as SessionTag } : {}),
@@ -810,25 +903,25 @@ export function sortTemplates(list: CoachTemplate[]): CoachTemplate[] {
 /**
  * The parts as cards (Philipp picked this layout, 2026-11-19, mockup
  * docs/mockups/session-parts-2a-vs-2b.html, option 2A). All dry tables of a
- * session run as ONE timer, one after the other, and so do all fitness
- * programmes, wherever they sit in `blocks`. So the editors show ONE dry
- * table card and ONE programme card, each holding its blocks as sets, and
- * every other block as its own card. A timer card sits where its first block
- * is. Nothing about the stored format changes.
+ * session run as ONE timer, one after the other, and so do all its
+ * breathwork and all fitness programmes, wherever they sit in `blocks`. So
+ * the editors show ONE card per timer, holding its blocks as sets, and every
+ * other block as its own card. A timer card sits where its first block is.
+ * Nothing about the stored format changes.
  */
 export interface PartGroup {
-  kind: 'text' | 'dry' | 'program' | 'legacy';
-  /** 'dry' and 'program' for the two timer cards, else the block's id. */
+  kind: PartKind | 'legacy';
+  /** Its kind for a timer card, else the block's id. */
   id: string;
   blocks: TemplateBlock[];
 }
 
 export function groupParts(blocks: TemplateBlock[]): PartGroup[] {
   const out: PartGroup[] = [];
-  const timers: Partial<Record<'dry' | 'program', PartGroup>> = {};
+  const timers: Partial<Record<TimerKind, PartGroup>> = {};
   for (const b of blocks) {
     const k = b.exercise.kind;
-    if (k === 'dry' || k === 'program') {
+    if (isTimerKind(k)) {
       const have = timers[k];
       if (have) have.blocks.push(b);
       else {
@@ -849,9 +942,9 @@ export function ungroupParts(groups: PartGroup[]): TemplateBlock[] {
   return groups.flatMap((g) => g.blocks);
 }
 
-/** True when the parts hold a dry table (or a programme) already: the editors
- *  then offer "+ Set" inside its card instead of a second card. */
-export function hasTimer(blocks: TemplateBlock[], kind: 'dry' | 'program'): boolean {
+/** True when the parts hold a dry table (breathwork, a programme) already: the
+ *  editors then offer "+ Set" inside its card instead of a second card. */
+export function hasTimer(blocks: TemplateBlock[], kind: TimerKind): boolean {
   return blocks.some((b) => b.exercise.kind === kind);
 }
 
@@ -868,7 +961,7 @@ export function timerSeconds(blocks: TemplateBlock[]): { sec: number; approx: bo
   blocks.forEach((b, bi) => {
     const ex = b.exercise;
     const rounds = Math.max(1, b.reps);
-    if (ex.kind === 'dry') {
+    if (ex.kind === 'dry' || ex.kind === 'breath') {
       for (const r of ex.rows) {
         if (r.endMode === 'signal' || r.endMode === 'signalPlus' || r.stepSec) approx = true;
         sec += rounds * Math.max(0, r.seconds);

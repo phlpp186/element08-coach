@@ -230,6 +230,14 @@ describe('sessions: move and copy', () => {
     expect(r[2].week.sessions[0].dayOfWeek).toBe(3);
   });
 
+  it('a session on several days is copied to each of them in every week picked', () => {
+    // Philipp, 2026-12-10: an evening routine for every night of the plan.
+    const base = calWeeks(training([[sess('a', 3)], [], [], []]));
+    const r = copyToWeeks(base, 's-a', [2, 3], [0, 3, 6]);
+    expect(r.map((w) => w.week.sessions.map((s) => s.dayOfWeek))).toEqual([[3], [], [0, 3, 6], [0, 3, 6]]);
+    expect(new Set(r.flatMap((w) => w.week.sessions.map((s) => s.id))).size).toBe(7);
+  });
+
   it('"keep it on the old day too" leaves the original there and puts a fresh copy on the new day', () => {
     // Sarang, 2026-11-22: the old "keep" put the copy on the old day, so her
     // report (stored under the original id) moved into the new week.

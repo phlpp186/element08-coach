@@ -63,13 +63,25 @@ function textTemplate(
   };
 }
 
-/** "Save as template" in the builder: the session as a text template. */
+/** "Save as template" in the builder: the session's exercises as text, and
+ *  its dry table, breathwork and fitness programme as the parts they are.
+ *  As text alone they came back without a start button. */
 export function templateFromSession(
   name: string,
   session: BuilderSession,
   now = new Date().toISOString(),
 ): CoachTemplate {
-  return textTemplate(newId('tpl'), session, name || session.label || 'Session template', now);
+  const { parts } = builderParts(session);
+  const exercises = session.exercises.filter(
+    (e) => !e.run || !parts.some((p) => p.exercise.kind === e.run),
+  );
+  const tpl = textTemplate(
+    newId('tpl'),
+    { ...session, exercises },
+    name || session.label || 'Session template',
+    now,
+  );
+  return { ...tpl, blocks: [...tpl.blocks, ...parts.map((p) => ({ ...p, id: newId('b') }))] };
 }
 
 /** The id a browser-only template gets in the shared library. Fixed per
@@ -94,7 +106,7 @@ export function templateFromLocal(
 }
 
 /** What a template brings that the builder does not edit: where it came
- *  from, its dry table and its fitness programme. Rides along on the session
+ *  from, its dry table, breathwork and fitness programme. Rides along on the session
  *  (BuilderSession.app) into the plan the app reads. */
 export type SessionExtras = NonNullable<BuilderSession['app']>;
 
@@ -130,7 +142,7 @@ export function builderSessionFromTemplate(
   };
 }
 
-// ── A dry table and a fitness programme on a builder session ────────────────
+// ── A dry table, breathwork and a fitness programme on a builder session ────
 
 /** The builder session as the session the shared code reads: its own lines
  *  (doses stay on the builder's side) and what a template or an earlier edit
@@ -152,8 +164,8 @@ function asPlanned(s: BuilderSession): PlannedSession {
   };
 }
 
-/** The session's dry table and fitness programme as the parts the template
- *  editor edits (the app's plan editor reads them the same way). */
+/** The session's dry table, breathwork and fitness programme as the parts the
+ *  template editor edits (the app's plan editor reads them the same way). */
 export function builderParts(session: BuilderSession): SessionParts {
   return sessionParts(asPlanned(session));
 }

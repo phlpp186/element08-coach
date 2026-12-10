@@ -53,6 +53,7 @@ import {
   normIntensity,
   normalizePlan,
   uid,
+  runMark,
   type BuilderPhase,
   type BuilderPlan,
   type BuilderSession,
@@ -534,7 +535,7 @@ function copySessionBody(s: BlockSession, date: string, ctx: Ctx, opts: CopyOpti
   return {
     ...base,
     exercises: (s.exercises ?? []).flatMap((e, i) =>
-      lines[i] ? [{ id: uid('ex'), description: lines[i], ...(e.run === 'dry' || e.run === 'program' ? { run: e.run } : {}) }] : [],
+      lines[i] ? [{ id: uid('ex'), description: lines[i], ...runMark(e.run) }] : [],
     ),
     ...(app ? { app } : {}),
   };

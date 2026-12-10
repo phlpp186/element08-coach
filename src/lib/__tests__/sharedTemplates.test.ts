@@ -65,6 +65,7 @@ import { buildPlanFile, copyWeek, normalizePlan, type BuilderSession } from '../
 import {
   removeSessionTemplate,
   saveSessionTemplate,
+  saveWeekTemplate,
   type SessionTemplate,
 } from '../library';
 import { definitionToBuilder, builderToDefinition, isAppPlan } from '../planLibrary';
@@ -472,6 +473,55 @@ describe('a dry table and a fitness programme on a builder session', () => {
     expect((wire.coachRun as { program: { type: string } }).program.type).toBe('training_program');
     expect((wire.workout as { id: string; programme: boolean }).id).toBe('plan:sess-1');
     expect(wire.sessionType).toBe('CO₂ table');
+  });
+
+  // Philipp, 2026-12-10: an evening routine with breathwork.
+  describe('breathwork', () => {
+    const evening = () => ({
+      ...bare(),
+      ...withBuilderParts(bare(), [newPart('breath'), newPart('dry')], OPTS),
+    });
+
+    it('reaches the phone as breathwork of its own, never inside the dry table', () => {
+      const wire = wireOf(builderToDefinition(plan(evening()), 1, null, NOW));
+      const run = wire.coachRun as Record<'program' | 'breath', { content: { trainingMode: string } }>;
+      expect(run.breath.content.trainingMode).toBe('breathwork');
+      expect(run.program.content.trainingMode).toBe('static');
+      expect((wire.exercises as { description: string; run?: string }[]).slice(1)).toEqual([
+        expect.objectContaining({ description: 'Breathwork 5:00 · 25 × [Inhale 4s · Exhale 8s]', run: 'breath' }),
+        expect.objectContaining({ run: 'dry' }),
+      ]);
+    });
+
+    it('comes back from the cloud as it was', () => {
+      const s = evening();
+      const back = definitionToBuilder(builderToDefinition(plan(s), 1, null, NOW)).weeks[0].sessions[0];
+      expect(back.exercises.map((e) => e.run)).toEqual([undefined, 'breath', 'dry']);
+      expect(builderParts(back)).toEqual(builderParts(s));
+    });
+
+    it('a copied week and a week template keep it', async () => {
+      const s = evening();
+      const copy = copyWeek(plan(s).weeks[0]).sessions[0];
+      expect(builderParts(copy)).toEqual(builderParts(s));
+      saveWeekTemplate('Evenings', plan(s).weeks[0]);
+      // Read back as after a page reload.
+      vi.resetModules();
+      const reloaded = await import('../library');
+      const tpl = reloaded.snapshotLibrary().weekTemplates.find((x) => x.name === 'Evenings')!;
+      const again = reloaded.weekFromTemplate(tpl).sessions[0];
+      expect(again.exercises.map((e) => e.run)).toEqual([undefined, 'breath', 'dry']);
+      expect(builderParts(again)).toEqual(builderParts(s));
+    });
+
+    it('"Save as template" keeps the timers, not their text', () => {
+      const t = templateFromSession('Evening routine', evening(), NOW);
+      expect(t.blocks.map((b) => b.exercise.kind)).toEqual(['text', 'dry', 'breath']);
+      expect(t.blocks[0].exercise).toMatchObject({ text: expect.not.stringContaining('Breathwork') });
+      expect(validateTemplate(t)).toEqual([]);
+      const s = builderSessionFromTemplate(t, [], 0, OPTS)!;
+      expect(builderParts(s)).toEqual(builderParts(evening()));
+    });
   });
 
   it('an edit follows through, and removing a part removes it from the saved plan', () => {

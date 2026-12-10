@@ -678,6 +678,17 @@ describe('editing an added session in the builder layout', () => {
     expect(bare.exercises.map((x) => x.description)).toEqual(['Stretch']);
   });
 
+  it('keeps the breathwork the coach adds, and reads it back', () => {
+    const OPTS = { author: 'Coach', t: templateTr('en') };
+    const p = insertSession(planOf(), 1, blankSession('c-1', 'Evening routine', ['Stretch'], 2, 'dry'));
+    const b = addedAsBuilder(find(p, 'c-1'));
+    const e = find(applyAddedEdit(p, 'c-1', { ...b, ...withBuilderParts(b, [newPart('breath')], OPTS) }, 2), 'c-1');
+    expect(e.exercises.map((x) => x.run)).toEqual([undefined, 'breath']);
+    const again = addedAsBuilder(e);
+    expect(builderParts(again).parts.map((x) => x.exercise.kind)).toEqual(['breath']);
+    expect(again.exercises.map((x) => x.run)).toEqual([undefined, 'breath']);
+  });
+
   it('an exercise from the list next to a programme is one more line, not part of it', () => {
     const OPTS = { author: 'Coach', t: templateTr('en') };
     const p = insertSession(planOf(), 1, blankSession('c-1', 'Circuit', [], 2));

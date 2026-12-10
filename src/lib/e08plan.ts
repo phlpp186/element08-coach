@@ -13,6 +13,7 @@
  */
 import { tr } from '../i18n';
 import type { CoachResults } from './coachResults';
+import { isTimerKind, type TimerKind } from './coachTemplates/model';
 
 export const PLAN_FILE_FORMAT = 'e08plan';
 export const PLAN_FILE_VERSION = 1;
@@ -52,7 +53,7 @@ export type MesoType = 'base' | 'build' | 'specific' | 'taper' | 'competition' |
 
 export interface PlannedExercise {
   /** See BuilderExercise.run. */
-  run?: 'dry' | 'program';
+  run?: TimerKind;
   id: string;
   description: string;
 }
@@ -180,16 +181,21 @@ export function normDose(dose: unknown): DosePart[] | undefined {
   return out.length ? out : undefined;
 }
 
+/** The timer mark of a line read from a file or the cloud, spread into the
+ *  line: every reader goes through this, so no kind is lost on a reload. */
+export const runMark = (run: unknown): { run?: TimerKind } =>
+  typeof run === 'string' && isTimerKind(run) ? { run } : {};
+
 export interface BuilderExercise {
   id: string;
   description: string;
   /** Optional structured dose. On export it renders INTO the description text,
    *  so the .e08plan wire format (and the app that validates it) is unchanged. */
   dose?: DosePart[];
-  /** This line is the readable copy of the session's dry table or fitness
-   *  programme. The app draws that as a timer block with a start button in
-   *  the line's place, so the mark travels with the line. */
-  run?: 'dry' | 'program';
+  /** This line is the readable copy of the session's dry table, breathwork
+   *  or fitness programme. The app draws that as a timer block with a start
+   *  button in the line's place, so the mark travels with the line. */
+  run?: TimerKind;
 }
 
 export interface BuilderSession {
@@ -206,11 +212,12 @@ export interface BuilderSession {
   coachTarget?: number;
   /** What a shared template brought that the builder does not edit: the link
    *  to the template, its dry table (coachRun.program, started in the app's
-   *  breath-hold timer) and its fitness programme (workout, run by the app's
-   *  fitness timer). Written into the session as it is. */
+   *  breath-hold timer), its breathwork (coachRun.breath, the same timer
+   *  breathing) and its fitness programme (workout, run by the app's fitness
+   *  timer). Written into the session as it is. */
   app?: {
     templateRef?: { id: string; name: string };
-    coachRun?: { program?: unknown; route?: string };
+    coachRun?: { program?: unknown; breath?: unknown; route?: string };
     workout?: { id: string; [k: string]: unknown };
     /** A test session (copied from an app block): which of the plan's tests
      *  her phone's "Enter results" asks for, and in which round. */

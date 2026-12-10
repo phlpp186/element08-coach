@@ -1,26 +1,43 @@
 /**
- * A plan session's dry table and fitness programme as the parts a coach
- * edits (the plan editor's session screen offers what a template offers).
+ * A plan session's dry table, breathwork and fitness programme as the parts
+ * a coach edits (the plan editor's session screen offers what a template
+ * offers).
  *
- * Nothing new is stored. The session already carries both in a form the
- * timers run: the table as `coachRun.program` (one part per sequence) and
- * the programme as `workout` (one part per circuit). This file reads them
- * back into TemplateBlocks and writes them again after an edit, and keeps
- * the readable line of each part in the session's exercises in step.
+ * Nothing new is stored. The session already carries them in a form the
+ * timers run: the table as `coachRun.program` and the breathwork as
+ * `coachRun.breath` (one part per sequence), the programme as `workout` (one
+ * part per circuit). This file reads them back into TemplateBlocks and
+ * writes them again after an edit, and keeps the readable line of each part
+ * in the session's exercises in step.
  *
  * Shared with the coach portal (scripts/shared-templates.txt), whose plan
  * builder offers the same on a session.
  */
-import { validateProgramFile, type PlannedSession, type TrainingMode } from './deps';
-import { PLAN_WORKOUT_PREFIX, blockLine, programFileFor, workoutFor, type Tr } from './deliver';
+import {
+  validateProgramFile,
+  type PlannedSession,
+  type ProgramFile,
+  type TrainingMode,
+} from './deps';
+import {
+  PLAN_WORKOUT_PREFIX,
+  blockLine,
+  breathFileFor,
+  programFileFor,
+  workoutFor,
+  type Tr,
+} from './deliver';
 import {
   DEFAULT_ASK,
+  isBreathRow,
+  isTimerKind,
   liftFields,
   newId,
   programRestAfter,
   type CoachTemplate,
   type ProgramItem,
   type TemplateBlock,
+  type TimerKind,
 } from './model';
 import { isCoachExercise } from './exercises';
 import { nameWithoutHr, validHr } from './hrTarget';
@@ -37,7 +54,7 @@ const listed = (id: string): { exerciseId?: string } =>
   isCoachExercise(id) ? { exerciseId: id } : {};
 
 export interface SessionParts {
-  /** Dry table parts, then fitness programme parts. */
+  /** Dry table parts, then breathwork, then fitness programme parts. */
   parts: TemplateBlock[];
   /** False when the session has a workout that is not a coach's programme
    *  (a plan's own strength workout): it is left alone and no programme can
@@ -45,14 +62,28 @@ export interface SessionParts {
   canHaveProgram: boolean;
 }
 
-function programContent(session: PlannedSession) {
-  const raw = session.coachRun?.program;
-  if (!raw) return null;
-  try {
-    return validateProgramFile(raw).content;
-  } catch {
-    return null;
-  }
+/** What the timer runs for this session: its dry table and its breathwork,
+ *  each null when the session has none or the file does not validate (it
+ *  comes from the cloud). A breathing table sent before there was a
+ *  breathwork part sits in `program`, marked as breathing. */
+export function timerFiles(session: PlannedSession): {
+  dry: ProgramFile | null;
+  breath: ProgramFile | null;
+} {
+  const read = (raw: unknown): ProgramFile | null => {
+    if (!raw) return null;
+    try {
+      const file = validateProgramFile(raw);
+      return file.content.groups?.length ? file : null;
+    } catch {
+      return null;
+    }
+  };
+  const program = read(session.coachRun?.program);
+  const breath = read(session.coachRun?.breath);
+  return program?.content.trainingMode === 'breathwork'
+    ? { dry: null, breath: breath ?? program }
+    : { dry: program, breath };
 }
 
 /** A workout this file can read back: a coach's programme under the
@@ -69,8 +100,8 @@ function isProgrammeWorkout(session: PlannedSession): boolean {
  *  so the same session always reads back with the same ids. */
 export function sessionParts(session: PlannedSession): SessionParts {
   const parts: TemplateBlock[] = [];
-  const content = programContent(session);
-  (content?.groups ?? []).forEach((g, i) => {
+  const files = timerFiles(session);
+  (files.dry?.content.groups ?? []).forEach((g, i) => {
     parts.push({
       id: `dry-${i}`,
       name: '',
@@ -81,6 +112,14 @@ export function sessionParts(session: PlannedSession): SessionParts {
         holdTarget: null,
         lungVol: g.lungVol ?? null,
       },
+    });
+  });
+  (files.breath?.content.groups ?? []).forEach((g, i) => {
+    parts.push({
+      id: `breath-${i}`,
+      name: '',
+      reps: Math.max(1, g.cycles),
+      exercise: { kind: 'breath', rows: g.blocks.filter(isBreathRow).map((r) => ({ ...r })) },
     });
   });
   const programme = isProgrammeWorkout(session);
@@ -135,8 +174,8 @@ export function sessionParts(session: PlannedSession): SessionParts {
 
 const lineOf = (b: TemplateBlock, t: Tr) => blockLine(b, undefined, false, t);
 /** The mark a part's line carries (PlannedExercise.run). */
-const runOf = (b: TemplateBlock): { run?: 'dry' | 'program' } =>
-  b.exercise.kind === 'dry' || b.exercise.kind === 'program' ? { run: b.exercise.kind } : {};
+const runOf = (b: TemplateBlock): { run?: TimerKind } =>
+  isTimerKind(b.exercise.kind) ? { run: b.exercise.kind } : {};
 
 /**
  * The session with its table and programme replaced by `next`, as the timers
@@ -155,12 +194,12 @@ export function withSessionParts(
   // part, and a time field that is empty for a moment counts as zero.
   const next = parts
     .filter((b) =>
-      b.exercise.kind === 'dry'
+      b.exercise.kind === 'dry' || b.exercise.kind === 'breath'
         ? b.exercise.rows.length > 0
         : b.exercise.kind === 'program' && b.exercise.items.length > 0,
     )
     .map((b) =>
-      b.exercise.kind === 'dry'
+      b.exercise.kind === 'dry' || b.exercise.kind === 'breath'
         ? {
             ...b,
             exercise: {
@@ -198,7 +237,8 @@ export function withSessionParts(
     );
   }
 
-  const content = programContent(session);
+  const { dry, breath: breathBefore } = timerFiles(session);
+  const content = dry?.content;
   const pseudo: CoachTemplate = {
     id: session.templateRef?.id ?? session.id,
     // The program file needs a name even while the session has none.
@@ -214,17 +254,30 @@ export function withSessionParts(
     createdAt: '',
     updatedAt: '',
   };
-  const program = programFileFor(pseudo, [], opts.author);
-  // An edit keeps the table's own creation stamp, so writing a session back
+  // An edit keeps a file's own creation stamp, so writing a session back
   // unchanged really changes nothing.
-  const created = (session.coachRun?.program as { metadata?: { created?: unknown } } | undefined)
-    ?.metadata?.created;
-  if (program && typeof created === 'string' && created) program.metadata.created = created;
+  const stamped = (file: ProgramFile | null, was: ProgramFile | null): ProgramFile | null => {
+    const created: unknown = was?.metadata?.created;
+    if (file && typeof created === 'string' && created) file.metadata.created = created;
+    return file;
+  };
+  const program = stamped(programFileFor(pseudo, [], opts.author), dry);
+  const breath = stamped(
+    breathFileFor(
+      { ...pseudo, name: session.label.trim() || t('deliver.breathTitle') },
+      opts.author,
+    ),
+    breathBefore,
+  );
   const out: PlannedSession = { ...session, exercises };
 
   const route = session.coachRun?.route;
-  if (program || route) {
-    out.coachRun = { ...(program ? { program } : {}), ...(route ? { route } : {}) };
+  if (program || breath || route) {
+    out.coachRun = {
+      ...(program ? { program } : {}),
+      ...(breath ? { breath } : {}),
+      ...(route ? { route } : {}),
+    };
   } else delete out.coachRun;
 
   // A plan's own workout (not a programme) is never touched.

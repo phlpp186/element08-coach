@@ -102,7 +102,9 @@ export function SessionPanel({
         </button>
         {copyOpen && (
           <div className="mt-2 space-y-2">
-            <p className="text-xs text-textDim">{fill(t('A copy on {day} in each week you pick.'), { day: t(DAY_LABELS[session.dayOfWeek]) })}</p>
+            <p className="text-xs text-textDim">
+              {fill(t('A copy on {day} in each week you pick.'), { day: days.map((d) => t(DAY_LABELS[d])).join(', ') })}
+            </p>
             <div className="flex flex-wrap gap-1">
               {rows.map((_, i) => (
                 <button

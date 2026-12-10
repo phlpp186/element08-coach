@@ -20,6 +20,7 @@ import {
   normalizePlan,
   todayIso,
   uid,
+  runMark,
   type BuilderPhase,
   type BuilderPlan,
   type BuilderSession,
@@ -132,7 +133,7 @@ export interface WireSession {
   coachTarget?: number;
   sessionNotes?: string;
   templateRef?: { id: string; name: string };
-  coachRun?: { program?: unknown; route?: string };
+  coachRun?: { program?: unknown; breath?: unknown; route?: string };
   workout?: { id: string; [k: string]: unknown };
   tests?: unknown[];
   testRound?: unknown;
@@ -166,7 +167,7 @@ export function toSession(s: WireSession, planMode: PlanMode): BuilderSession {
     exercises: (s.exercises ?? []).map((e) => ({
       id: e.id || uid('ex'),
       description: e.description ?? '',
-      ...(e.run === 'dry' || e.run === 'program' ? { run: e.run } : {}),
+      ...runMark(e.run),
     })),
     mode: MODES.includes(s.mode as PlanMode) ? (s.mode as PlanMode) : planMode,
     sessionType: s.sessionType ?? '',

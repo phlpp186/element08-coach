@@ -7,8 +7,9 @@
  *
  * Pure: no React, no Supabase, so every rule here has a test.
  */
-import { addDays, exerciseText, sessionExtras, type BuilderSession } from './e08plan';
+import { addDays, exerciseText, runMark, sessionExtras, type BuilderSession } from './e08plan';
 import type { PlannedSession } from './coachTemplates/deps';
+import type { TimerKind } from './coachTemplates/model';
 import { sessionParts } from './coachTemplates/sessionParts';
 
 // ── The plan, as far as the editor reads it ──────────────────────────────────
@@ -29,9 +30,10 @@ export interface BlockExercise {
   edit?: string;
   target?: unknown;
   completedAt?: string | null;
-  /** The readable line of the session's dry table or fitness programme: the
-   *  app draws its timer block, with the start button, in this line's place. */
-  run?: 'dry' | 'program';
+  /** The readable line of the session's dry table, breathwork or fitness
+   *  programme: the app draws its timer block, with the start button, in this
+   *  line's place. */
+  run?: TimerKind;
   [k: string]: unknown;
 }
 
@@ -61,7 +63,7 @@ export interface BlockSession {
    *  HER rating from the report. */
   coachTarget?: number | null;
   /** A coach's dry table (START TABLE in the breath-hold timer). */
-  coachRun?: { program?: unknown; route?: string };
+  coachRun?: { program?: unknown; breath?: unknown; route?: string };
   templateRef?: { id: string; name: string };
   [k: string]: unknown;
 }
@@ -624,9 +626,6 @@ export function addedAsBuilder(s: BlockSession): BuilderSession {
     ...(app ? { app } : {}),
   };
 }
-
-const runMark = (run: unknown): Pick<BlockExercise, 'run'> =>
-  run === 'dry' || run === 'program' ? { run } : {};
 
 /** What the builder's editor keeps in `app`: the session's dry table and
  *  fitness programme (its "+ Dry table" and "+ Fitness programme" cards) and

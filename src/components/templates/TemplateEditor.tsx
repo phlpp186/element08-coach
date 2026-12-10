@@ -4,10 +4,11 @@
  * target effort on one line, the notes, and the parts side by side. (The
  * mockup's ask-back chips were taken out again, Philipp 2026-11-18: the app
  * always asks for effort and always has a notes field.)
- * A coach adds three kinds of part in any order: exercises as free text, a
- * dry table the app's breath-hold timer runs, and a fitness programme the
- * app's fitness timer runs. The phone app has the same editor over the same
- * template (lib/coachTemplates/model.ts).
+ * A coach adds four kinds of part in any order: exercises as free text, a
+ * dry table the app's breath-hold timer runs, breathwork the same timer runs
+ * breathing, and a fitness programme the app's fitness timer runs. The phone
+ * app has the same editor over the same template
+ * (lib/coachTemplates/model.ts).
  *
  * A part from an older template (a target relative to a PB, one of the
  * app's own workouts) shows what it says and can only be moved or removed.
@@ -15,14 +16,21 @@
 import { useId, useMemo, useState } from 'react';
 import { fill, useLangValue, useT } from '../../i18n';
 import {
+  BREATH_PATTERNS,
   MAX_BLOCKS,
+  MAX_BREATH_SEC,
   MAX_ITEMS,
   AUTO_STEPS,
-  MAX_REPS,
+  breathPatternOf,
+  breathSeconds,
+  isTimerKind,
+  maxRounds,
   PART_KINDS,
   programRestAfter,
   programStep,
   withAuto,
+  withBreathPattern,
+  withBreathTime,
   withProgramStep,
   withStartKg,
   groupParts,
@@ -36,6 +44,8 @@ import {
   repsText,
   textLines,
   validateTemplate,
+  type BreathPatternId,
+  type BreathRow,
   type CoachTemplate,
   type PartKind,
   type ProgramItem,
@@ -73,21 +83,25 @@ export const TYPE_LABEL: Record<TemplateType, string> = {
 const PART_LABEL: Record<PartKind, string> = {
   text: 'Exercises',
   dry: 'Dry table',
+  breath: 'Breathwork',
   program: 'Fitness program',
 };
 const ADD_LABEL: Record<PartKind, string> = {
   text: '+ Exercise',
   dry: '+ Dry table',
+  breath: '+ Breathwork',
   program: '+ Fitness',
 };
 const PART_TONE: Record<PartKind, string> = {
   text: 'text-textDim',
   dry: 'text-recover',
+  breath: 'text-accent',
   program: 'text-amber',
 };
 const ADD_TONE: Record<PartKind, string> = {
   text: 'border-textDim text-text',
   dry: 'border-recover text-recover',
+  breath: 'border-accent text-accent',
   program: 'border-amber text-amber',
 };
 
@@ -184,6 +198,16 @@ const ROW_TONE: Record<BlockType, string> = {
   Recover: 'text-recover',
   Attempt: 'text-textDim',
   Swim: 'text-textDim',
+};
+
+/** A breathwork row: the timer's rest is the inhale, its recovery the exhale. */
+const BREATH_LABEL: Record<BreathRow, string> = { Rest: 'Inhale', Hold: 'Hold', Recover: 'Exhale' };
+const PATTERN_LABEL: Record<BreathPatternId, string> = {
+  calm: 'Calm',
+  even: 'Even',
+  478: '',
+  box: 'Box',
+  triangle: 'Triangle',
 };
 
 const clock = (sec: number) => `${Math.floor(sec / 60)}:${String(Math.round(sec) % 60).padStart(2, '0')}`;
@@ -283,23 +307,140 @@ function KgField({
   );
 }
 
-function Rounds({ value, onChange }: { value: number; onChange: (n: number) => void }) {
+function Rounds({
+  value,
+  max,
+  onChange,
+}: {
+  value: number;
+  max: number;
+  onChange: (n: number) => void;
+}) {
   const t = useT();
   return (
     <label className="flex items-center gap-1.5 text-sm">
       <input
         type="number"
         min={1}
-        max={MAX_REPS}
+        max={max}
         className="field w-14 px-2 py-1 text-center text-sm font-bold"
         aria-label={t('Rounds')}
         value={value}
         onChange={(e) =>
-          onChange(Math.max(1, Math.min(MAX_REPS, Math.round(Number(e.target.value) || 1))))
+          onChange(Math.max(1, Math.min(max, Math.round(Number(e.target.value) || 1))))
         }
       />
       <span className="font-bold">x</span>
     </label>
+  );
+}
+
+/** The seconds of one breath. Keeps what is being typed and stores it once it
+ *  is a time: an empty field is not a breath of no length. */
+function SecField({
+  value,
+  onChange,
+  label,
+}: {
+  value: number;
+  onChange: (sec: number) => void;
+  label: string;
+}) {
+  const [text, setText] = useState<string | null>(null);
+  return (
+    <input
+      inputMode="numeric"
+      className="field w-14 px-2 py-1 text-center text-sm"
+      aria-label={label}
+      value={text ?? String(value)}
+      onFocus={() => setText(String(value))}
+      onChange={(e) => {
+        setText(e.target.value);
+        const v = parseClock(e.target.value);
+        if (v != null && v >= 1) onChange(Math.min(MAX_BREATH_SEC, v));
+      }}
+      onBlur={() => setText(null)}
+    />
+  );
+}
+
+/** A breathwork set: a ready pattern to start from, how many breaths or how
+ *  long (each follows the other), and the breath itself. */
+function BreathSet({
+  block,
+  onChange,
+}: {
+  block: TemplateBlock;
+  onChange: (b: TemplateBlock) => void;
+}) {
+  const t = useT();
+  if (block.exercise.kind !== 'breath') return null;
+  const { rows } = block.exercise;
+  const setRows = (next: TrainingBlock[]) =>
+    onChange({ ...block, exercise: { kind: 'breath', rows: next } });
+  const set = (i: number, row: TrainingBlock) => setRows(rows.map((y, j) => (j === i ? row : y)));
+  const picked = breathPatternOf(rows);
+  return (
+    <div className="space-y-1.5">
+      <div className="flex flex-wrap gap-1.5">
+        {BREATH_PATTERNS.map((p) => (
+          <button
+            key={p.id}
+            onClick={() => onChange(withBreathPattern(block, p.id))}
+            aria-pressed={p.id === picked}
+            className={`pill px-2.5 py-0.5 text-xs ${p.id === picked ? 'pill-on' : ''}`}
+          >
+            {PATTERN_LABEL[p.id] ? `${t(PATTERN_LABEL[p.id])} ` : ''}
+            {breathSeconds(p.rows)}
+          </button>
+        ))}
+      </div>
+      <div className="flex flex-wrap items-center gap-2">
+        <Rounds
+          value={block.reps}
+          max={maxRounds(block.exercise)}
+          onChange={(reps) => onChange({ ...block, reps })}
+        />
+        <span className="text-sm text-textDim">=</span>
+        <TimeField
+          value={timerSeconds([block]).sec}
+          onChange={(sec) => sec > 0 && onChange(withBreathTime(block, sec))}
+          label={t('How long')}
+        />
+      </div>
+      {rows.map((r, i) => {
+        const cyc = ROW_CYCLE.indexOf(r.type);
+        const name = t(BREATH_LABEL[r.type as BreathRow] ?? r.type);
+        return (
+          <div key={i} className="flex flex-wrap items-center gap-2">
+            <button
+              onClick={() => set(i, withRowType(r, ROW_CYCLE[(cyc + 1) % 3]))}
+              className="pill w-24 px-2 py-1 text-sm text-accent"
+              title={t('Click to change: inhale, hold, exhale')}
+            >
+              {name}
+            </button>
+            <SecField value={r.seconds} onChange={(seconds) => set(i, { ...r, seconds })} label={name} />
+            <span className="text-xs text-textDim">s</span>
+            {rows.length > 1 && (
+              <button
+                onClick={() => setRows(rows.filter((_, j) => j !== i))}
+                className="px-1 text-textDim hover:text-red"
+                aria-label={t('Remove row')}
+              >
+                ✕
+              </button>
+            )}
+          </div>
+        );
+      })}
+      <button
+        onClick={() => setRows([...rows, { type: 'Hold', seconds: 4 }])}
+        className="text-xs font-semibold text-accent"
+      >
+        {t('+ Row')}
+      </button>
+    </div>
   );
 }
 
@@ -335,7 +476,7 @@ function Part({
   const ex = block.exercise;
   const setEx = (exercise: TemplateExercise) => onChange({ ...block, exercise });
   const legacy = isLegacyExercise(ex);
-  const kind = ex.kind === 'dry' || ex.kind === 'program' ? ex.kind : 'text';
+  const kind = isTimerKind(ex.kind) ? ex.kind : 'text';
   const title = legacy ? block.name.trim() || t('Older part') : t(PART_LABEL[kind]);
   const iconBtn = 'px-1 text-textDim hover:text-text disabled:opacity-25';
   const x = (onClick: () => void, label: string) => (
@@ -379,9 +520,15 @@ function Part({
         />
       )}
 
+      {ex.kind === 'breath' && <BreathSet block={block} onChange={onChange} />}
+
       {ex.kind === 'dry' && (
         <div className="space-y-1.5">
-          <Rounds value={block.reps} onChange={(reps) => onChange({ ...block, reps })} />
+          <Rounds
+            value={block.reps}
+            max={maxRounds(ex)}
+            onChange={(reps) => onChange({ ...block, reps })}
+          />
           {ex.rows.map((r, i) => {
             const set = (row: TrainingBlock) =>
               setEx({ ...ex, rows: ex.rows.map((y, j) => (j === i ? row : y)) });
@@ -484,7 +631,11 @@ function Part({
               </option>
             ))}
           </datalist>
-          <Rounds value={block.reps} onChange={(reps) => onChange({ ...block, reps })} />
+          <Rounds
+            value={block.reps}
+            max={maxRounds(ex)}
+            onChange={(reps) => onChange({ ...block, reps })}
+          />
           {ex.items.map((it, i) => {
             const set = (item: ProgramItem) =>
               setEx({ ...ex, items: ex.items.map((y, j) => (j === i ? item : y)) });
@@ -650,7 +801,7 @@ const CLOCK = (
 
 /** The add buttons, option 1A of the app repo's
  *  docs/mockups/session-parts-options.html (Philipp, 2026-11-19): equal pills
- *  in one row, a clock on the two that give the athlete a timer, and one line
+ *  in one row, a clock on those that give the athlete a timer, and one line
  *  saying what the clock means. A timer that exists already is left out: its
  *  card has "+ Set". */
 export function AddPartRow({
@@ -689,8 +840,8 @@ export function AddPartRow({
 /**
  * One card of the editor, option 2A of the app repo's
  * docs/mockups/session-parts-2a-vs-2b.html (Philipp, 2026-11-19): all dry
- * tables of a session run as one timer, and so do all fitness programmes, so
- * each is ONE card holding its blocks as sets (model.ts groupParts). Also
+ * tables of a session run as one timer, and so do all its breathwork and all
+ * fitness programmes, so each is ONE card holding its blocks as sets (model.ts groupParts). Also
  * used on a session in the plan builder.
  */
 export function PartCard({
@@ -711,7 +862,7 @@ export function PartCard({
 }) {
   const t = useT();
   const { kind, blocks } = group;
-  if (kind !== 'dry' && kind !== 'program') {
+  if (!isTimerKind(kind)) {
     return (
       <Part
         block={blocks[0]}
@@ -725,7 +876,7 @@ export function PartCard({
   }
   const total = timerSeconds(blocks);
   const iconBtn = 'px-1 text-textDim hover:text-text disabled:opacity-25';
-  const tone = kind === 'dry' ? 'border-recover/60' : 'border-amber/60';
+  const tone = { dry: 'border-recover/60', breath: 'border-accent/60', program: 'border-amber/60' }[kind];
   const step = programStep(blocks);
   const lifts =
     kind === 'program' &&

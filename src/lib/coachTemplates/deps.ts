@@ -98,8 +98,9 @@ export interface PlannedSession {
     id: string;
     description: string;
     completedAt?: string | null;
-    /** The readable copy of the session's dry table or fitness programme. */
-    run?: 'dry' | 'program';
+    /** The readable copy of the session's dry table, breathwork or fitness
+     *  programme. */
+    run?: 'dry' | 'breath' | 'program';
   }[];
   mode?: 'depth' | 'pool' | 'dry' | 'general';
   sessionType?: string;
@@ -107,7 +108,7 @@ export interface PlannedSession {
   completedAt?: string | null;
   sessionNotes?: string;
   templateRef?: { id: string; name: string };
-  coachRun?: { program?: unknown; route?: string };
+  coachRun?: { program?: unknown; breath?: unknown; route?: string };
   workout?: Workout;
 }
 

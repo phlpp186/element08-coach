@@ -185,6 +185,10 @@ export function PlanCalendarView({ planId, presetAthleteId }: { planId: string |
   const curLink: DayLink | null = selected
     ? { anchor: selected, ids: link?.anchor === selected ? link.ids : [] }
     : null;
+  /** The days of its week the open session is on. */
+  const openDays = !at
+    ? []
+    : (curLink ? linkedDays(rows, curLink) : [at.session.dayOfWeek]).sort((a, b) => a - b);
   /** The open session and its linked copies gone. */
   const withoutOpen = (r: CalWeek[]) =>
     curLink ? curLink.ids.reduce(removeSession, removeSession(r, curLink.anchor)) : r;
@@ -540,7 +544,7 @@ export function PlanCalendarView({ planId, presetAthleteId }: { planId: string |
               week={at.week}
               session={at.session}
               today={today}
-              days={curLink ? linkedDays(rows, curLink) : [at.session.dayOfWeek]}
+              days={openDays}
               onChange={(patch) =>
                 mutateRows((r) => {
                   const next = patchSession(r, at.session.id, patch);
@@ -563,8 +567,11 @@ export function PlanCalendarView({ planId, presetAthleteId }: { planId: string |
               }}
               onCopyToWeeks={(weeks) =>
                 withUndo(
-                  fill(t('Copied to {day} in {n} weeks'), { day: t(DAY_LABELS[at.session.dayOfWeek]), n: weeks.length }),
-                  (r) => copyToWeeks(r, at.session.id, weeks),
+                  fill(t('Copied to {day} in {n} weeks'), {
+                    day: openDays.map((d) => t(DAY_LABELS[d])).join(', '),
+                    n: weeks.length,
+                  }),
+                  (r) => copyToWeeks(r, at.session.id, weeks, openDays),
                 )
               }
             />

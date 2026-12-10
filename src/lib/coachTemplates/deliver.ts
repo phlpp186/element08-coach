@@ -26,13 +26,17 @@ import {
   type Workout,
 } from './deps';
 import {
+  BREATH_ROWS,
   FITNESS_WORKOUTS,
+  isTimerKind,
   liftFields,
   programRestAfter,
   newId,
   repsText,
   sentHr,
   textLines,
+  timerSeconds,
+  type BreathRow,
   type CoachTemplate,
   type ProgramItem,
   type RestRule,
@@ -182,6 +186,18 @@ export function programItemText(it: ProgramItem, imperial: boolean, t: Tr): stri
     : sided;
 }
 
+/** One breath as the athlete reads it: "Inhale 4s · Exhale 8s". */
+export function breathText(rows: TrainingGroup['blocks'], t: Tr): string {
+  return rows
+    .map((r) => {
+      const type = t(`deliver.rowTypes.${BREATH_ROWS[r.type as BreathRow] ?? r.type}`);
+      return r.endMode === 'signal'
+        ? t('deliver.dryRowOpen', { type })
+        : t('deliver.dryRow', { type, time: formatValue(r.seconds, 's', false) });
+    })
+    .join(' · ');
+}
+
 /** One block as the line a student reads, with this athlete's numbers. */
 export function blockLine(
   b: TemplateBlock,
@@ -229,6 +245,14 @@ export function blockLine(
         .join(' · ');
       const what = b.reps > 1 ? t('deliver.reps', { n: b.reps, what: `[${rows}]` }) : rows;
       body = withNote(what, ex.holdTarget ? relativeNote(rt, false, t, true) : '', t);
+      break;
+    }
+    case 'breath': {
+      const one = breathText(ex.rows, t);
+      body = t('deliver.breath', {
+        time: formatValue(timerSeconds([b]).sec, 's', false),
+        what: b.reps > 1 ? t('deliver.reps', { n: b.reps, what: `[${one}]` }) : one,
+      });
       break;
     }
     case 'program': {
@@ -293,6 +317,26 @@ export function programFileFor(
       ...(ex.lungVol ? { lungVol: ex.lungVol } : {}),
     });
   }
+  return trainingFile(template, groups, template.trainingMode ?? 'static', author);
+}
+
+/** The breathwork of a template as the training file the timer runs in its
+ *  breathing mode. Null when the template has none. */
+export function breathFileFor(template: CoachTemplate, author: string): ProgramFile | null {
+  const groups = template.blocks.flatMap((b): TrainingGroup[] =>
+    b.exercise.kind === 'breath' && b.exercise.rows.length
+      ? [{ cycles: b.reps, blocks: b.exercise.rows.map((r) => ({ ...r })) }]
+      : [],
+  );
+  return trainingFile(template, groups, 'breathwork', author);
+}
+
+function trainingFile(
+  template: CoachTemplate,
+  groups: TrainingGroup[],
+  trainingMode: NonNullable<ProgramFile['content']['trainingMode']>,
+  author: string,
+): ProgramFile | null {
   if (!groups.length) return null;
   const progressive = groups.some((g) => g.blocks.some((r) => !!r.stepSec));
   return {
@@ -305,7 +349,7 @@ export function programFileFor(
       groups,
       audioSettings: { ...DEFAULT_AUDIO_SETTINGS },
       lungVol: null,
-      trainingMode: template.trainingMode ?? 'static',
+      trainingMode,
       sessionTag: template.sessionTag ?? null,
     },
   };
@@ -466,7 +510,7 @@ export function buildPlannedSessions(
     const k = b.exercise.kind;
     // A table's or programme's line says so (PlannedExercise.run), so the
     // athlete's views can draw the timer in its place.
-    const run = k === 'dry' || k === 'program' ? { run: k } : {};
+    const run = isTimerKind(k) ? { run: k } : {};
     return blockLines(
       b,
       resolved.find((r) => r.blockId === b.id),
@@ -476,6 +520,7 @@ export function buildPlannedSessions(
   });
   const notes = sessionNotesFor(template);
   const program = programFileFor(template, resolved, author);
+  const breath = breathFileFor(template, author);
   const fitnessRoute = FITNESS_WORKOUTS.find((w) =>
     template.blocks.some((b) => b.exercise.kind === 'fitness' && b.exercise.workout === w.id),
   )?.route;
@@ -495,9 +540,10 @@ export function buildPlannedSessions(
     if (notes) session.sessionNotes = notes;
     const workout = workoutFor(template, `${PLAN_WORKOUT_PREFIX}${id}`);
     if (workout) session.workout = workout;
-    if (program || fitnessRoute) {
+    if (program || breath || fitnessRoute) {
       session.coachRun = {
         ...(program ? { program } : {}),
+        ...(breath ? { breath } : {}),
         ...(fitnessRoute ? { route: fitnessRoute } : {}),
       };
     }

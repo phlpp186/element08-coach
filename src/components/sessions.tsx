@@ -309,8 +309,8 @@ export function SessionEditor({
   const t = useT();
   const { session: auth, isCoach, profile } = useAuth();
   const online = !!auth && isCoach;
-  // A dry table and a fitness programme on the session itself, as in a
-  // template and in the app's plan editor. A signed-in coach adds them (the
+  // A dry table, breathwork and a fitness programme on the session itself, as
+  // in a template and in the app's plan editor. A signed-in coach adds them (the
   // app runs them, so a plan file for a stranger has no use for them); one
   // that is already there always shows.
   const { parts, canHaveProgram } = builderParts(session);
@@ -520,8 +520,8 @@ export function SessionEditor({
       </div>
       )}
 
-      {/* Add buttons as one row (1A), then the session's dry table and
-          fitness programme, one card each (2A). A signed-in coach adds a
+      {/* Add buttons as one row (1A), then the session's dry table, breathwork
+          and fitness programme, one card each (2A). A signed-in coach adds a
           timer, while the session has none of that kind yet. */}
       {!locked && (
         <div className="space-y-2">
@@ -529,6 +529,7 @@ export function SessionEditor({
             kinds={[
               "text",
               ...(online && !hasTimer(parts, "dry") ? (["dry"] as const) : []),
+              ...(online && !hasTimer(parts, "breath") ? (["breath"] as const) : []),
               ...(online && canHaveProgram && !hasTimer(parts, "program")
                 ? (["program"] as const)
                 : []),

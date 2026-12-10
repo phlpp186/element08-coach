@@ -452,13 +452,17 @@ export function keepBoth(
   return copySessionTo(back, id, to.week, to.day, after);
 }
 
-/** Copies of the session on its weekday in each of `weeks`. */
-export function copyToWeeks(rows: CalWeek[], id: string, weeks: number[]): CalWeek[] {
+/** Copies of the session in each of `weeks`, on its weekday or on each of
+ *  `days` (the days its linked copies are on: an evening routine goes to
+ *  every evening of those weeks, not only the open one). */
+export function copyToWeeks(rows: CalWeek[], id: string, weeks: number[], days?: number[]): CalWeek[] {
   const at = findSession(rows, id);
   if (!at) return rows;
   let out = rows;
   for (const w of [...new Set(weeks)].sort((a, b) => a - b))
-    if (w !== at.week && w >= 0 && w < rows.length) out = addSession(out, w, { ...copySession(at.session), dayOfWeek: at.session.dayOfWeek });
+    if (w !== at.week && w >= 0 && w < rows.length)
+      for (const dayOfWeek of days?.length ? days : [at.session.dayOfWeek])
+        out = addSession(out, w, { ...copySession(at.session), dayOfWeek });
   return out;
 }
 

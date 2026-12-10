@@ -1,5 +1,11 @@
 /** One-line descriptions for the template library cards and the send sheet. */
-import { FITNESS_WORKOUTS, textLines, type CoachTemplate, type TemplateBlock } from './model';
+import {
+  FITNESS_WORKOUTS,
+  textLines,
+  timerSeconds,
+  type CoachTemplate,
+  type TemplateBlock,
+} from './model';
 import { formatValue, targetUnit, type ResolvedTarget } from './resolve';
 import type { Tr } from './deliver';
 
@@ -23,6 +29,8 @@ export function blockSummary(b: TemplateBlock, imperial: boolean, t: Tr): string
         return t('summary.holdsMinus', { value: formatValue(ex.holdTarget.value, 's', false) });
       }
       return t('summary.table', { n: ex.rows.length });
+    case 'breath':
+      return t('summary.breath', { time: formatValue(timerSeconds([b]).sec, 's', false) });
     case 'program':
       return t('summary.program', { n: ex.items.length });
     case 'fitness': {
