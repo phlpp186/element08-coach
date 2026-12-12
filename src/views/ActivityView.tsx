@@ -28,6 +28,7 @@ import { formatPB, type AthletePB } from '../lib/supabase/athleteProfileCloud';
 import { sessionChips, sessionNoteLines } from '../lib/sessionNotes';
 import { HYPOXIA_FLAG_MIN, HYPOXIA_LABEL, hypoxiaTone } from '../lib/hypoxia';
 import { mentalChip } from '../lib/mental';
+import { effortHex } from '../lib/effortColor';
 
 const NOTE_LINES = 3;
 
@@ -360,8 +361,12 @@ function FeedItem({
                 </span>
               ))}
               {e.rating != null && (
+                // White on the effort colour, the same 1-10 ramp as the bell,
+                // her plan page and the Overview; off the scale it keeps the
+                // old red (hard) or amber tint.
                 <span
-                  className={`rounded-full px-2 py-0.5 text-xs ${isHard(e) ? 'bg-red/15 text-red' : 'bg-amber/15 text-amber'}`}
+                  className={`rounded-full px-2 py-0.5 text-xs ${effortHex(e.rating) ? 'font-bold text-white' : isHard(e) ? 'bg-red/15 text-red' : 'bg-amber/15 text-amber'}`}
+                  style={effortHex(e.rating) ? { background: effortHex(e.rating)! } : undefined}
                 >
                   {t('Effort')} {Math.max(0, Math.min(10, e.rating))}/10
                 </span>
