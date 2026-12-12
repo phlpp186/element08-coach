@@ -125,6 +125,14 @@ if (previewName === "cycle") {
       </StrictMode>,
     );
   });
+} else if (previewName === "planstrip") {
+  void import("./dev/PlanStripPreview").then(({ PlanStripPreview }) => {
+    createRoot(document.getElementById("root")!).render(
+      <StrictMode>
+        <PlanStripPreview />
+      </StrictMode>,
+    );
+  });
 } else if (previewName === "pooltrace") {
   void import("./dev/PoolTracePreview").then(({ PoolTracePreview }) => {
     createRoot(document.getElementById("root")!).render(

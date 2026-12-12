@@ -1,6 +1,6 @@
 /**
  * CoachOverview — the "Overview" tab: four summary tiles over one lane per
- * athlete with every session as a dot, some weeks back and some ahead, so a
+ * athlete with every session as a bar, some weeks back and some ahead, so a
  * coach sees who trained when, how hard it felt, where the reports thin out
  * and whose plan runs out. Data + auth live here; OverviewBody is the pure
  * rendering (also used by the dev harness). Coach-only; live via the roster's
@@ -49,7 +49,7 @@ export function OverviewBody({
       <div>
         <h2 className="text-lg">{t('Plan overview')}</h2>
         <p className="text-textDim text-sm">
-          {t('Every athlete on one timeline: each session a dot, the past weeks and what is planned next.')}
+          {t('Every athlete on one timeline: each session as hard as it felt, against what you planned, the past weeks and what is planned next.')}
         </p>
       </div>
 

@@ -14,6 +14,7 @@ import { splitAtCurrentWeek } from '../lib/planWeekOrder';
 import { AttachedSessionDetail } from '../components/AttachedSessionDetail';
 import { useT, tr } from '../i18n';
 import { HYPOXIA_FLAG_MIN, HYPOXIA_LABEL, hypoxiaLevel, hypoxiaTone } from '../lib/hypoxia';
+import { effortHex } from '../lib/effortColor';
 import { isNotDone, SKIP_REASON_LABEL } from '../lib/notDone';
 import { mentalChip } from '../lib/mental';
 import { useAuth } from '../lib/supabase/AuthProvider';
@@ -342,8 +343,14 @@ function WeekSection({
         {multiPhase && w.phaseName && <span className="text-xs text-accent">· {w.phaseName}</span>}
         {w.week.weekStart && <span className="text-xs text-textDim">· {w.week.weekStart}</span>}
         {normIntensity(w.week.intensity) != null && (
-          <span className="text-xs text-textDim uppercase tracking-wide">
-            · {t('Intensity')} {normIntensity(w.week.intensity)}/10
+          <span className="inline-flex items-center gap-1.5 text-xs text-textDim uppercase tracking-wide">
+            · {t('Intensity')}
+            <span
+              className="inline-block h-[18px] min-w-[18px] rounded px-1 text-center font-num text-[11px] font-bold leading-[18px] text-white"
+              style={{ background: effortHex(normIntensity(w.week.intensity))! }}
+            >
+              {normIntensity(w.week.intensity)}
+            </span>
           </span>
         )}
       </div>

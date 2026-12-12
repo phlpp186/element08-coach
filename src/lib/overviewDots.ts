@@ -14,8 +14,13 @@
  * wrote one row per exercise instead, so those count for their session too.
  * A plan the athlete no longer has (an unassigned one) only contributes what
  * was reported on it: its open sessions are nobody's to do any more.
+ *
+ * Since 2026-12-12 (Philipp picked 1A of element08-app/docs/mockups/
+ * portal-effort-options.html) every dot also carries what was planned: the
+ * session's target effort, else its week's intensity (marked as such), so the
+ * Overview draws felt against planned.
  */
-import { addDays } from './e08plan';
+import { addDays, normIntensity } from './e08plan';
 import { localDay } from './activity';
 import { isPastGrace } from './notDone';
 
@@ -44,12 +49,23 @@ export interface Dot {
   label: string | null;
   plan: string;
   rating: number | null;
+  /** Planned effort 1-10: the session's target, else its week's intensity. */
+  target: number | null;
+  /** True when `target` is the week's intensity, not the session's own. */
+  targetFromWeek: boolean;
+  mental: number | null;
+  hypoxia: number | null;
+  sessionId: string;
+  /** Where the session's report lives, for a link to its notes. */
+  assignmentId: string | null;
 }
 
 export interface DotCompletion {
   exercise_id: string;
   completed_at: string | null;
   rating?: number | null;
+  mental?: number | null;
+  hypoxia?: number | null;
   not_done_at?: string | null;
 }
 
@@ -60,6 +76,7 @@ export interface DotPlan {
   /** False for a plan the athlete no longer has. */
   active: boolean;
   completions: DotCompletion[];
+  assignmentId?: string;
 }
 
 interface DefLike {
@@ -67,11 +84,13 @@ interface DefLike {
   phases?: {
     weeks?: {
       weekStart?: string;
+      intensity?: unknown;
       plannedSessions?: {
         id?: string;
         dayOfWeek?: number;
         label?: string;
         sessionType?: string;
+        coachTarget?: unknown;
         exercises?: { id?: string }[];
       }[];
     }[];
@@ -79,6 +98,9 @@ interface DefLike {
 }
 
 const ISO_RE = /^\d{4}-\d{2}-\d{2}$/;
+
+const scale = (v: unknown, max: number): number | null =>
+  typeof v === 'number' && Number.isFinite(v) && v >= 1 && v <= max ? Math.round(v) : null;
 
 export const doneKind = (rating: number | null | undefined): DotKind =>
   typeof rating !== 'number' ? 'done' : rating >= 9 ? 'max' : rating >= 7 ? 'hard' : 'done';
@@ -103,10 +125,22 @@ export function athleteDots(plans: DotPlan[], todayIso: string): Dot[] {
     for (const ph of def?.phases ?? []) {
       for (const w of ph?.weeks ?? []) {
         const weekStart = typeof w?.weekStart === 'string' && ISO_RE.test(w.weekStart) ? w.weekStart : null;
+        const weekLevel = normIntensity(w?.intensity);
         for (const s of w?.plannedSessions ?? []) {
           if (!s?.id) continue;
           const planned = weekStart ? addDays(weekStart, typeof s.dayOfWeek === 'number' ? s.dayOfWeek : 0) : null;
-          const base = { planned, label: s.label?.trim() || s.sessionType || null, plan: p.title };
+          const own = scale(s.coachTarget, 10);
+          const base = {
+            planned,
+            label: s.label?.trim() || s.sessionType || null,
+            plan: p.title,
+            target: own ?? weekLevel,
+            targetFromWeek: own == null && weekLevel != null,
+            mental: null,
+            hypoxia: null,
+            sessionId: s.id,
+            assignmentId: p.assignmentId ?? null,
+          };
           // The session's own report, else the latest of its exercises' (older builds).
           let report = done.get(s.id);
           if (!report)
@@ -115,8 +149,15 @@ export function athleteDots(plans: DotPlan[], todayIso: string): Dot[] {
               if (r && (!report || report.completed_at! < r.completed_at!)) report = r;
             }
           if (report) {
-            const rating = typeof report.rating === 'number' ? report.rating : null;
-            out.push({ ...base, day: localDay(report.completed_at!), kind: doneKind(rating), rating });
+            const rating = scale(report.rating, 10);
+            out.push({
+              ...base,
+              day: localDay(report.completed_at!),
+              kind: doneKind(rating),
+              rating,
+              mental: scale(report.mental, 10),
+              hypoxia: scale(report.hypoxia, 4),
+            });
             continue;
           }
           const no = said.get(s.id);
@@ -179,4 +220,36 @@ export function dotColumns(dots: Dot[], fromIso: string, total: number): Dot[][]
     if (i >= 0 && i < total) cols[i].push(d);
   }
   return cols;
+}
+
+export interface EffortVerdict {
+  /** Average reported effort in the window, null without a rated report. */
+  felt: number | null;
+  /** Average planned effort of those same sessions, null when none had one. */
+  planned: number | null;
+  /** Average of felt minus planned over the sessions that have both. */
+  delta: number | null;
+  /** Sessions due in the window (reported or not). */
+  due: number;
+  /** The day of the latest report on any day, null when there is none. */
+  lastReport: string | null;
+}
+
+/** How hard the last `days` days felt against what was planned: the
+ *  Overview's right column (a gap of 1 or more reads as harder / easier). */
+export function effortVerdict(dots: Dot[], todayIso: string, days = 14): EffortVerdict {
+  const from = addDays(todayIso, -(days - 1));
+  const inWindow = dots.filter((d) => d.kind !== 'planned' && d.day >= from && d.day <= todayIso);
+  const rated = inWindow.filter((d) => isDoneKind(d.kind) && d.rating != null);
+  const both = rated.filter((d) => d.target != null);
+  const avg = (xs: number[]) => (xs.length ? xs.reduce((a, b) => a + b, 0) / xs.length : null);
+  let lastReport: string | null = null;
+  for (const d of dots) if (isDoneKind(d.kind) && d.day <= todayIso && (!lastReport || d.day > lastReport)) lastReport = d.day;
+  return {
+    felt: avg(rated.map((d) => d.rating!)),
+    planned: avg(both.map((d) => d.target!)),
+    delta: avg(both.map((d) => d.rating! - d.target!)),
+    due: inWindow.length,
+    lastReport,
+  };
 }

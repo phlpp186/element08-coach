@@ -79,6 +79,9 @@ import { useLibrarySave, type PublishOutcome } from '../components/LibrarySave';
 import { useLibrary } from '../lib/supabase/planLibrary';
 import { getCloudPlanLink } from '../lib/supabase/cloudPlanLinks';
 import { useCoachAssignments } from '../lib/supabase/useCoachAssignments';
+import { usePlanRatings } from '../lib/supabase/usePlanRatings';
+import { stripPhases, stripWeeks } from '../lib/planStrip';
+import { PlanStrip } from '../components/calendar/PlanStrip';
 import { isAppPlan } from '../lib/planLibrary';
 import { useAuth } from '../lib/supabase/AuthProvider';
 import { useTemplateChoices } from '../components/sessions';
@@ -327,6 +330,11 @@ export function PlanCalendarView({ planId, presetAthleteId }: { planId: string |
     return null;
   };
   const removeCompetition = (id: string) => mutate((p) => withCompetitions(p, planCompetitions(p).filter((c) => c.id !== id)));
+  const openWeek = (w: number) => {
+    setOpen(w);
+    window.setTimeout(() => document.getElementById(`cal-week-${w}`)?.scrollIntoView({ behavior: 'smooth', block: 'center' }), 0);
+  };
+
   const goCompetition = (id: string) => {
     const c = competitions.find((x) => x.id === id);
     if (!c) return;
@@ -387,6 +395,12 @@ export function PlanCalendarView({ planId, presetAthleteId }: { planId: string |
   // them (stored under the session ids): say so on a plan that has started.
   const { byCloudPlanId } = useCoachAssignments();
   const onIt = cloudId ? (byCloudPlanId.get(cloudId) ?? []) : [];
+  // The strip's rings: what she reported, when the plan is out with exactly
+  // one athlete (several athletes' efforts would mix into one ring).
+  const solo = onIt.length === 1 ? onIt[0] : null;
+  const ratings = usePlanRatings(solo?.id ?? null);
+  const stripW = useMemo(() => stripWeeks(plan, rows, ratings, today), [plan, rows, ratings, today]);
+  const stripP = useMemo(() => stripPhases(rows), [rows]);
   // Her results, from her phone or typed here: the fill banner and every
   // heart-rate zone on the plan's rows read them.
   const herResults = useHerResults(plan.tests?.length ? onIt : []);
@@ -513,6 +527,7 @@ export function PlanCalendarView({ planId, presetAthleteId }: { planId: string |
               {t('Click + on a day to write a session, or drag a template from the library. Name the plan and add competitions in the top bar whenever you like.')}
             </p>
           )}
+          <PlanStrip weeks={stripW} phases={stripP} open={open} athlete={solo?.studentName ?? null} onOpen={openWeek} />
           <div className="overflow-x-auto pb-1">
             <CalendarGrid
               plan={plan}

@@ -117,7 +117,8 @@ export function useCoachOverview() {
         const lane = lanes.get(a.studentId) ?? { name: a.studentName, titles: [], plans: [] };
         lanes.set(a.studentId, lane);
         if (a.active) lane.titles.push(a.planTitle);
-        if (plan) lane.plans.push({ title: a.planTitle, def: plan, active: a.active, completions: byAssignment.get(a.id) ?? [] });
+        if (plan)
+          lane.plans.push({ title: a.planTitle, def: plan, active: a.active, completions: byAssignment.get(a.id) ?? [], assignmentId: a.id });
         if (!a.active) continue;
         const rows = (byAssignment.get(a.id) ?? []).filter((c) => c.completed_at);
         const done = new Set(rows.map((c) => c.exercise_id));

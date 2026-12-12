@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { athleteDots, dotColumns, dotSummary, type DotCompletion, type DotPlan } from '../overviewDots';
+import { athleteDots, dotColumns, dotSummary, effortVerdict, type DotCompletion, type DotPlan } from '../overviewDots';
 
 const TODAY = '2026-11-19'; // a Thursday; its Monday is 2026-11-16
 
@@ -115,5 +115,58 @@ describe('dotColumns', () => {
     expect(cols).toHaveLength(7);
     expect(cols[0]).toHaveLength(2);
     expect(cols[5].map((d) => d.kind)).toEqual(['noReport']);
+  });
+});
+
+/** def(6) with a target effort on Wednesdays and a week intensity of 5. */
+function targeted() {
+  const d = def(6);
+  for (const w of d.phases[0].weeks) {
+    (w as { intensity?: number }).intensity = 5;
+    for (const s of w.plannedSessions) if (s.dayOfWeek === 2) (s as { coachTarget?: number }).coachTarget = 7;
+  }
+  return d;
+}
+
+describe('what was planned', () => {
+  it("takes the session's target, else the week's intensity, and says which", () => {
+    const dots = athleteDots([plan([], { def: targeted() })], TODAY);
+    const s = (l: string) => dots.find((d) => d.label === l)!;
+    expect([s('S1.2').target, s('S1.2').targetFromWeek]).toEqual([7, false]);
+    expect([s('S1.0').target, s('S1.0').targetFromWeek]).toEqual([5, true]);
+  });
+
+  it('has no planned effort when neither the session nor the week has one', () => {
+    const dots = athleteDots([plan([])], TODAY);
+    expect(dots.every((d) => d.target === null && !d.targetFromWeek)).toBe(true);
+  });
+
+  it("carries the report's mental and hypoxia and the ids of its notes", () => {
+    const c = { ...done('w4d0', '2026-11-16', 8), mental: 6, hypoxia: 3 };
+    const [dot] = athleteDots([plan([c], { assignmentId: 'as1' })], TODAY).filter((d) => d.rating != null);
+    expect(dot).toMatchObject({ rating: 8, mental: 6, hypoxia: 3, sessionId: 'w4d0', assignmentId: 'as1' });
+  });
+});
+
+describe('effortVerdict', () => {
+  it('averages the last two weeks, felt against planned', () => {
+    // Inside the window (6 to 19 Nov): Wed 11 Nov (target 7) felt 9, Mon 16 Nov (week 5) felt 6.
+    const dots = athleteDots(
+      [plan([done('w3d2', '2026-11-11', 9), done('w4d0', '2026-11-16', 6), done('w1d0', '2026-10-26', 2)], { def: targeted() })],
+      TODAY,
+    );
+    const v = effortVerdict(dots, TODAY);
+    expect(v.felt).toBeCloseTo(7.5);
+    expect(v.planned).toBeCloseTo(6);
+    expect(v.delta).toBeCloseTo(1.5);
+    expect(v.lastReport).toBe('2026-11-16');
+  });
+
+  it('has no felt effort without a rated report, and says when the last one was', () => {
+    const dots = athleteDots([plan([done('w1d0', '2026-10-26', 5)])], TODAY);
+    const v = effortVerdict(dots, TODAY);
+    expect([v.felt, v.planned, v.delta]).toEqual([null, null, null]);
+    expect(v.due).toBeGreaterThan(0);
+    expect(v.lastReport).toBe('2026-10-26');
   });
 });

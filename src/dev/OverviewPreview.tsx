@@ -13,22 +13,30 @@ const today = todayIso();
 const mon = mondayOf(today);
 
 /** A plan of `weeks` weeks starting `fromWeek` weeks from this Monday, with a
- *  session on each of `days` (0 = Monday). */
-function plan(fromWeek: number, weeks: number, days: number[]) {
+ *  session on each of `days` (0 = Monday) at the target effort `target(week,
+ *  day)` (null: none, so the week's intensity 6 stands in). */
+function plan(fromWeek: number, weeks: number, days: number[], target: (w: number, d: number) => number | null = () => null) {
   return {
     startDate: addDays(mon, fromWeek * 7),
     phases: [
       {
         weeks: Array.from({ length: weeks }, (_, w) => ({
           weekStart: addDays(mon, (fromWeek + w) * 7),
-          plannedSessions: days.map((d) => ({ id: `w${fromWeek + w}d${d}`, dayOfWeek: d, label: `Session ${d + 1}` })),
+          intensity: 6,
+          plannedSessions: days.map((d) => ({
+            id: `w${fromWeek + w}d${d}`,
+            dayOfWeek: d,
+            label: `Session ${d + 1}`,
+            ...(target(w, d) != null ? { coachTarget: target(w, d)! } : {}),
+          })),
         })),
       },
     ],
   };
 }
 
-type Fate = number | 'no' | 'skip' | null;
+/** The effort it was done with, plus an LMC (hypoxia 3) when `lmc`. */
+type Fate = number | { effort: number; lmc: true } | 'no' | 'skip' | null;
 
 /** Completions for the plan's past sessions: `fate(week, day)` gives the
  *  effort it was done with, 'no' for a "not done" answer, 'skip' for no
@@ -40,24 +48,38 @@ function reports(def: ReturnType<typeof plan>, fate: (w: number, d: number) => F
       const day = addDays(w.weekStart, s.dayOfWeek);
       if (day > today) return;
       const f = fate(wi, s.dayOfWeek);
-      if (typeof f === 'number')
-        out.push({ exercise_id: s.id, completed_at: `${addDays(day, (wi + s.dayOfWeek) % 3 === 0 ? late : 0)}T18:00:00`, rating: f });
+      if (typeof f === 'number' || (f && typeof f === 'object'))
+        out.push({
+          exercise_id: s.id,
+          completed_at: `${addDays(day, (wi + s.dayOfWeek) % 3 === 0 ? late : 0)}T18:00:00`,
+          rating: typeof f === 'number' ? f : f.effort,
+          mental: typeof f === 'number' ? Math.max(1, f - 1) : f.effort,
+          hypoxia: typeof f === 'number' ? 1 : 3,
+        });
       else if (f === 'no') out.push({ exercise_id: s.id, completed_at: null, not_done_at: `${day}T20:00:00` });
     }),
   );
   return out.filter((c) => !c.completed_at || c.completed_at.slice(0, 10) <= today);
 }
 
-const mara = plan(-7, 12, [0, 2, 5]);
+// Mara and Aiko have target efforts, Jonas and Luca only the week's 6.
+const mara = plan(-7, 12, [0, 2, 5], (w, d) => ({ 0: 4, 2: 6, 5: 7 })[d]! + (w >= 5 ? 1 : 0));
 const jonas = plan(-6, 8, [1, 3, 5]);
 const aikoOld = plan(-18, 12, [0, 3]);
-const aiko = plan(-6, 14, [0, 1, 3, 5]);
+const aiko = plan(-6, 14, [0, 1, 3, 5], (w, d) => ({ 0: 5, 1: 5, 3: 4, 5: 7 })[d]! + (w >= 6 ? 1 : 0));
 const luca = plan(-4, 5, [2, 5]);
 
 const fixtures: { name: string; plans: DotPlan[] }[] = [
   {
     name: 'Mara',
-    plans: [{ title: 'CWT Base', def: mara, active: true, completions: reports(mara, (w, d) => (w === 4 && d === 2 ? 'no' : d === 5 ? 9 : d === 2 ? 7 : 5), 1) }],
+    plans: [
+      {
+        title: 'CWT Base',
+        def: mara,
+        active: true,
+        completions: reports(mara, (w, d) => (w === 4 && d === 2 ? 'no' : w >= 5 ? ({ 0: 6, 2: 9, 5: 10 })[d]! : d === 5 ? 7 : d === 2 ? 6 : 4), 1),
+      },
+    ],
   },
   {
     name: 'Jonas',
@@ -67,12 +89,12 @@ const fixtures: { name: string; plans: DotPlan[] }[] = [
     name: 'Aiko',
     plans: [
       { title: 'Spring base', def: aikoOld, active: false, completions: reports(aikoOld, (w) => (w < 11 ? 5 : 'skip')) },
-      { title: 'Season 2027', def: aiko, active: true, completions: reports(aiko, (_w, d) => (d === 5 ? 9 : d === 3 ? 7 : 6)) },
+      { title: 'Season 2027', def: aiko, active: true, completions: reports(aiko, (_w, d) => (d === 5 ? 5 : d === 3 ? 3 : 4)) },
     ],
   },
   {
     name: 'Luca',
-    plans: [{ title: 'Sessions from coach', def: luca, active: true, completions: reports(luca, (w, d) => (w === 3 && d === 2 ? 'no' : 6 + (w > 1 ? 2 : 0))) }],
+    plans: [{ title: 'Sessions from coach', def: luca, active: true, completions: reports(luca, (w, d) => (w === 3 && d === 2 ? 'no' : w === 2 && d === 5 ? { effort: 9, lmc: true } : 6 + (w > 1 ? 2 : 0))) }],
   },
 ];
 
