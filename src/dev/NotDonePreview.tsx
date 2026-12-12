@@ -31,13 +31,13 @@ export function NotDonePreview() {
         t={t}
       />
       <SessionRow
-        session={{ id: 's2', dayOfWeek: 3, label: 'Strength A' }}
+        session={{ id: 's2', dayOfWeek: 3, label: 'Strength A', coachTarget: 4 }}
         completion={{ ...base, id: 'c2', exercise_id: 's2', completed_at: '2026-11-17T18:00:00Z', rating: 6 }}
         notDone={null}
         focused={false}
         t={t}
       />
-      <SessionRow session={{ id: 's3', dayOfWeek: 5, label: 'FIM technique, 6 dives' }} completion={null} notDone={null} focused={false} t={t} />
+      <SessionRow session={{ id: 's3', dayOfWeek: 5, label: 'FIM technique, 6 dives', coachTarget: 9 }} completion={null} notDone={null} focused={false} t={t} />
     </main>
   );
 }

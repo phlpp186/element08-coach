@@ -428,9 +428,13 @@ export function SessionRow({
             {session.sessionType && session.sessionType !== title && (
               <span className="text-xs text-textDim">{session.sessionType}</span>
             )}
-            {typeof session.coachTarget === 'number' && (
-              <span className="text-xs text-accent" title={t('Target effort')}>
-                ◎ {Math.max(1, Math.min(10, session.coachTarget))}/10
+            {effortHex(session.coachTarget) && (
+              <span
+                className="inline-block whitespace-nowrap rounded px-1.5 font-num text-[11px] font-bold leading-[18px] text-white"
+                style={{ background: effortHex(session.coachTarget)! }}
+                title={t('Target effort')}
+              >
+                ◎ {Math.round(session.coachTarget!)}/10
               </span>
             )}
           </div>
