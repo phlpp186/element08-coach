@@ -15,6 +15,8 @@ import {
   useSessionTemplates,
 } from "../lib/library";
 import { DoseChips, DoseEditor } from "./dose";
+import { EFFORT_HEX } from "../lib/effortColor";
+import { hexTint } from "../lib/phaseColor";
 import { fill, useT, tr } from "../i18n";
 import { TemplatePicker } from "./TemplatePicker";
 import { useAuth } from "../lib/supabase/AuthProvider";
@@ -603,10 +605,14 @@ export function SessionEditor({
                 onClick={() =>
                   onChange({ coachTarget: picked ? undefined : n })
                 }
-                className={`h-8 w-8 rounded-md border text-sm ${
+                style={{
+                  borderColor: EFFORT_HEX[n],
+                  background: picked ? EFFORT_HEX[n] : hexTint(EFFORT_HEX[n], 0.18),
+                }}
+                className={`h-8 w-8 rounded-md border font-num text-sm font-bold ${
                   picked
-                    ? "border-accent bg-accent/15 text-text"
-                    : "border-border text-textDim hover:border-accent"
+                    ? "text-white shadow-[inset_0_0_0_2px_#fff]"
+                    : "text-text hover:brightness-125"
                 }`}
               >
                 {n}

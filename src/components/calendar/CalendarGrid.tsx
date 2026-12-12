@@ -25,7 +25,8 @@ import {
   type PlanMode,
 } from '../../lib/e08plan';
 import { beforeStart, findSession, isPastSession, weekMonday, type CalWeek, type PlanCompetition } from '../../lib/planCalendar';
-import { PHASE_HEX, PHASE_INK } from '../../lib/phaseColor';
+import { PHASE_HEX, PHASE_INK, hexTint } from '../../lib/phaseColor';
+import { EFFORT_HEX, effortHex } from '../../lib/effortColor';
 import { dragging, endDrag, isOurs, readDrag, startDrag, type DragItem } from './dnd';
 
 const DAY_FMT = calendarFormat({ day: 'numeric', month: 'short' });
@@ -234,6 +235,24 @@ function gutterEdge(row: CalWeek) {
   return { borderLeftColor: row.phase ? PHASE_HEX[row.phase.type] : undefined };
 }
 
+const SCALE = Array.from({ length: 10 }, (_, i) => i + 1);
+
+/** A closed week's difficulty: its number on its colour, in the corner. */
+function WeekNumber({ value }: { value: unknown }) {
+  const t = useT();
+  const hex = effortHex(value);
+  if (!hex) return null;
+  return (
+    <span
+      className="absolute bottom-1 right-1 h-[18px] w-[18px] rounded text-center font-num text-[11px] font-bold leading-[18px] text-white"
+      style={{ background: hex }}
+      title={`${t('Intensity')} ${value}`}
+    >
+      {value as number}
+    </span>
+  );
+}
+
 function WeekRow(p: RowProps) {
   const t = useT();
   const { row, index: w, plan } = p;
@@ -258,11 +277,8 @@ function WeekRow(p: RowProps) {
           {fill(t('{from} to {to}'), { from: fmt(mon), to: fmt(addDays(mon, 6)) })}
         </span>
         {row.week.focus.trim() && <span className="block truncate text-text/80">{row.week.focus}</span>}
-        {row.week.intensity ? (
-          <span className="absolute bottom-1 right-2 text-[10px] font-bold text-amber" title={t('Intensity')}>
-            {row.week.intensity}
-          </span>
-        ) : null}
+        <WeekNumber value={row.week.intensity} />
+
         <MenuButton index={w} menuWeek={p.menuWeek} onWeekMenu={p.onWeekMenu} />
       </div>
       {DAY_LABELS.map((_, d) => (
@@ -321,15 +337,30 @@ function OpenWeek(p: RowProps) {
           value={row.week.focus}
           onChange={(e) => p.onWeek(w, { focus: e.target.value })}
         />
-        <div className="flex gap-0.5" title={`${t('Intensity')} ${v || ''}`}>
-          {Array.from({ length: 10 }, (_, i) => i + 1).map((n) => (
-            <button
-              key={n}
-              onClick={() => p.onWeek(w, { intensity: n })}
-              aria-label={`${t('Intensity')} ${n}`}
-              className={`h-3.5 flex-1 rounded-sm border ${n <= v ? 'border-amber bg-amber' : 'border-border bg-abyss'}`}
-            />
-          ))}
+        {/* Every number in its colour, so the coach sees the number before
+            clicking it (Philipp: "colored and showing the number", 2026-12-12). */}
+        <div>
+          <span className="text-[10px] font-bold uppercase tracking-wide text-textDim">{t('Intensity')}</span>
+          <div className="mt-0.5 grid grid-cols-5 gap-0.5" role="radiogroup" aria-label={t('Intensity')}>
+            {SCALE.map((n) => {
+              const on = n === v;
+              return (
+                <button
+                  key={n}
+                  role="radio"
+                  aria-checked={on}
+                  onClick={() => p.onWeek(w, { intensity: n })}
+                  title={`${t('Intensity')} ${n}`}
+                  style={{ background: on ? EFFORT_HEX[n] : hexTint(EFFORT_HEX[n], 0.3) }}
+                  className={`h-5 rounded text-center font-num text-[11px] font-bold leading-5 ${
+                    on ? 'text-white shadow-[inset_0_0_0_2px_#fff]' : 'text-text hover:brightness-125'
+                  }`}
+                >
+                  {n}
+                </button>
+              );
+            })}
+          </div>
         </div>
         <textarea
           className="field min-h-[3rem] w-full px-1.5 py-0.5 text-xs"
@@ -500,9 +531,12 @@ function SessionCard({ s, selected, onOpen, onDropExercise, mark }: SessionViewP
     >
       <b className="block font-heading text-xs leading-tight">
         {title(s)}
-        {s.coachTarget ? (
-          <span className="ml-1 rounded bg-amber/20 px-1 text-[9px] font-bold text-amber">
-            {fill(t('effort {n}'), { n: s.coachTarget })}
+        {effortHex(s.coachTarget) ? (
+          <span
+            className="ml-1 inline-block whitespace-nowrap rounded px-1 font-body text-[9px] font-bold text-white"
+            style={{ background: effortHex(s.coachTarget)! }}
+          >
+            {fill(t('effort {n}'), { n: s.coachTarget! })}
           </span>
         ) : null}
       </b>
