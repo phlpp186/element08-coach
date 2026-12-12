@@ -247,9 +247,12 @@ export function ConnectedPlanView({
                     {c.completed_at
                       ? ` · ${new Date(c.completed_at).toLocaleDateString()}`
                       : ''}
-                    {typeof c.rating === 'number'
-                      ? ` · ★ ${Math.max(0, Math.min(10, c.rating))}/10`
-                      : ''}
+                    {typeof c.rating === 'number' && (
+                      <>
+                        {' · '}
+                        <EffortChip mark="★" value={c.rating} title={t('Rating')} />
+                      </>
+                    )}
                     {mentalChip(c.mental, t) ? ` · ${mentalChip(c.mental, t)!.text}` : ''}
                     {(hypoxiaLevel(c.hypoxia) ?? 0) >= HYPOXIA_FLAG_MIN
                       ? ` · ${t(HYPOXIA_LABEL[hypoxiaLevel(c.hypoxia)!])}`
@@ -379,6 +382,30 @@ function WeekSection({
   );
 }
 
+// ─── A 1-10 effort on its colour ─────────────────────────────────────────────
+/** The coach's target (◎) or the effort she reported (★), white on the
+ *  effort colour, the same ramp as the calendar and the Overview, so the two
+ *  can be compared at a glance. A value off the scale stays plain text. */
+function EffortChip({ mark, value, title }: { mark: string; value: number; title: string }) {
+  const hex = effortHex(value);
+  if (!hex) {
+    return (
+      <span className="text-amber" title={title}>
+        {mark} {Math.max(0, Math.min(10, value))}/10
+      </span>
+    );
+  }
+  return (
+    <span
+      className="inline-block whitespace-nowrap rounded px-1.5 font-num text-[11px] font-bold leading-[18px] text-white"
+      style={{ background: hex }}
+      title={title}
+    >
+      {mark} {Math.round(value)}/10
+    </span>
+  );
+}
+
 // ─── One session card with completion overlay ────────────────────────────────
 /** Exported for the dev preview (src/dev/NotDonePreview). */
 export function SessionRow({
@@ -429,13 +456,7 @@ export function SessionRow({
               <span className="text-xs text-textDim">{session.sessionType}</span>
             )}
             {effortHex(session.coachTarget) && (
-              <span
-                className="inline-block whitespace-nowrap rounded px-1.5 font-num text-[11px] font-bold leading-[18px] text-white"
-                style={{ background: effortHex(session.coachTarget)! }}
-                title={t('Target effort')}
-              >
-                ◎ {Math.round(session.coachTarget!)}/10
-              </span>
+              <EffortChip mark="◎" value={session.coachTarget!} title={t('Target effort')} />
             )}
           </div>
 
@@ -480,9 +501,7 @@ export function SessionRow({
                     : ''}
                 </span>
                 {typeof completion?.rating === 'number' && (
-                  <span className="text-amber" title={t('Rating')}>
-                    ★ {Math.max(0, Math.min(10, completion.rating))}/10
-                  </span>
+                  <EffortChip mark="★" value={completion.rating} title={t('Rating')} />
                 )}
                 {mentalChip(completion?.mental, t) && (
                   <span className="text-textDim" title={mentalChip(completion?.mental, t)!.title}>
