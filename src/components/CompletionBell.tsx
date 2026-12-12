@@ -24,6 +24,7 @@ import { HYPOXIA_FLAG_MIN, HYPOXIA_LABEL } from '../lib/hypoxia';
 import { isNewFor, markAllSeen, useSeenState, type SeenState } from '../lib/completionsSeen';
 import { navigate } from '../hooks/useHashRoute';
 import { useT } from '../i18n';
+import { EffortChip } from './EffortChip';
 
 const FEED_LIMIT = 30;
 
@@ -127,31 +128,15 @@ export function CompletionBell() {
             entries.map((e) => {
               const isNew = isNewFor(openSnapshot, e.id, e.at);
               return (
-                <button
+                <BellEntry
                   key={e.id}
-                  onClick={() => {
+                  e={e}
+                  isNew={isNew}
+                  onOpen={() => {
                     setOpen(false);
                     navigate(`/connected/${e.studentId}/plan/${e.assignmentId}`);
                   }}
-                  className="w-full text-left px-2 py-2 rounded-lg hover:bg-abyss/60"
-                >
-                  <div className="flex items-center gap-2 text-sm">
-                    {isNew && <span className="w-1.5 h-1.5 rounded-full bg-accent shrink-0" />}
-                    <span className="font-medium truncate">{e.studentName}</span>
-                    <span className="text-textDim truncate flex-1">
-                      {e.kind === 'updated' && <span className="text-highlight">{t('updated')} · </span>}
-                      {e.sessionLabel ?? t('Session')}
-                    </span>
-                    {e.hypoxia != null && e.hypoxia >= HYPOXIA_FLAG_MIN && (
-                      <span className="text-red text-xs font-bold shrink-0">{t(HYPOXIA_LABEL[e.hypoxia])}</span>
-                    )}
-                    {e.rating != null && <span className="text-amber text-xs shrink-0">★ {e.rating}</span>}
-                  </div>
-                  <div className="text-xs text-textDim mt-0.5 truncate">
-                    {e.planTitle} · {relTime(e.at)}
-                    {e.remarks && <span> · ✎</span>}
-                  </div>
-                </button>
+                />
               );
             })
           )}
@@ -167,5 +152,32 @@ export function CompletionBell() {
         </div>
       )}
     </div>
+  );
+}
+
+/** One entry in the bell's panel. Exported for the dev preview (src/dev/BellPreview). */
+export function BellEntry({ e, isNew, onOpen }: { e: FeedEntry; isNew: boolean; onOpen: () => void }) {
+  const t = useT();
+  return (
+    <button onClick={onOpen} className="w-full text-left px-2 py-2 rounded-lg hover:bg-abyss/60">
+      <div className="flex items-center gap-2 text-sm">
+        {isNew && <span className="w-1.5 h-1.5 rounded-full bg-accent shrink-0" />}
+        <span className="font-medium truncate">{e.studentName}</span>
+        <span className="text-textDim truncate flex-1">
+          {e.kind === 'updated' && <span className="text-highlight">{t('updated')} · </span>}
+          {e.sessionLabel ?? t('Session')}
+        </span>
+        {e.hypoxia != null && e.hypoxia >= HYPOXIA_FLAG_MIN && (
+          <span className="text-red text-xs font-bold shrink-0">{t(HYPOXIA_LABEL[e.hypoxia])}</span>
+        )}
+        {e.rating != null && (
+          <EffortChip mark="★" value={e.rating} title={t('Effort')} outOf={false} className="shrink-0" />
+        )}
+      </div>
+      <div className="text-xs text-textDim mt-0.5 truncate">
+        {e.planTitle} · {relTime(e.at)}
+        {e.remarks && <span> · ✎</span>}
+      </div>
+    </button>
   );
 }

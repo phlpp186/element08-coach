@@ -93,6 +93,14 @@ if (previewName === "cycle") {
       </StrictMode>,
     );
   });
+} else if (previewName === "bell") {
+  void import("./dev/BellPreview").then(({ BellPreview }) => {
+    createRoot(document.getElementById("root")!).render(
+      <StrictMode>
+        <BellPreview />
+      </StrictMode>,
+    );
+  });
 } else if (previewName === "notdone") {
   void import("./dev/NotDonePreview").then(({ NotDonePreview }) => {
     createRoot(document.getElementById("root")!).render(
