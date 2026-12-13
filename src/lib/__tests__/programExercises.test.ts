@@ -29,8 +29,19 @@ describe("a programme exercise the app knows (Philipp, 2026-11-22)", () => {
     expect(exerciseNames('back-squat').length).toBeGreaterThan(3);
     expect(exerciseLabel('back-squat', 'de')).toBe('Kniebeuge (Langhantel)');
     expect(hasMedia('back-squat')).toBe(true);
-    expect(hasMedia('calf-raise')).toBe(false);
+    expect(hasMedia('nordic-curl')).toBe(false);
     expect(hasMedia(undefined)).toBe(false);
+  });
+
+  it("has Philipp's shoulder exercises of 2026-12-11, with their clips", () => {
+    expect(renamedItem(item, 'Thread the needle').exerciseId).toBe('thread-the-needle');
+    expect(renamedItem(item, 'Pike shoulder stretch').exerciseId).toBe('pike-shoulder-stretch');
+    expect(renamedItem(item, 'Skorpion').exerciseId).toBe('scorpion');
+    expect(renamedItem(item, 'Arms-out hold').exerciseId).toBe('arms-out-hold');
+    expect(renamedItem(item, 'Band pull-apart').exerciseId).toBe('band-pull-apart');
+    expect(exerciseLabel('upper-back-stretch', 'de')).toBe('Dehnung oberer Rücken');
+    expect(hasMedia('triceps-stretch')).toBe(true);
+    expect(hasMedia('calf-raise')).toBe(true);
   });
 
   it('is suggested in the coach language first, English as well', () => {
