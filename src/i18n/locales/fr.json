@@ -1314,5 +1314,9 @@
   "{name}’s average felt effort": "Effort ressenti moyen de {name}",
   "{n} easier than planned": "{n} plus facile que prévu",
   "{n} harder than planned": "{n} plus dur que prévu",
-  "Every athlete on one timeline: each session as hard as it felt, against what you planned, the past weeks and what is planned next.": "Tous les athlètes sur une même frise : chaque séance aussi dure qu'elle a été ressentie, face à ce que vous aviez prévu, les dernières semaines et ce qui est prévu ensuite."
+  "Every athlete on one timeline: each session as hard as it felt, against what you planned, the past weeks and what is planned next.": "Tous les athlètes sur une même frise : chaque séance aussi dure qu'elle a été ressentie, face à ce que vous aviez prévu, les dernières semaines et ce qui est prévu ensuite.",
+  "Lungs": "Volume pulmonaire",
+  "Full": "Poumons pleins",
+  "50% (half lungs)": "50 % (demi-poumons)",
+  "Lung volume: the athlete's timer shows it before each hold": "Volume pulmonaire : le minuteur de l’athlète l’affiche avant chaque apnée"
 }

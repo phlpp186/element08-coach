@@ -1314,5 +1314,9 @@
   "{name}’s average felt effort": "{name} の体感強度の平均",
   "{n} easier than planned": "予定より {n} 楽",
   "{n} harder than planned": "予定より {n} きつい",
-  "Every athlete on one timeline: each session as hard as it felt, against what you planned, the past weeks and what is planned next.": "全選手をひとつのタイムラインで：各セッションを体感のきつさで、予定と比べて表示。過去の数週間とこれからの予定。"
+  "Every athlete on one timeline: each session as hard as it felt, against what you planned, the past weeks and what is planned next.": "全選手をひとつのタイムラインで：各セッションを体感のきつさで、予定と比べて表示。過去の数週間とこれからの予定。",
+  "Lungs": "肺容量",
+  "Full": "フルラング",
+  "50% (half lungs)": "50%（ハーフラング）",
+  "Lung volume: the athlete's timer shows it before each hold": "肺容量: 選手のタイマーで各ホールドの前に表示されます"
 }

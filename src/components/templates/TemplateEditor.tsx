@@ -40,13 +40,17 @@ import {
   type PartGroup,
   TEMPLATE_TYPES,
   isLegacyExercise,
+  LUNG_FILLS,
+  lungFillOf,
   newPart,
   repsText,
   textLines,
   validateTemplate,
+  withLung,
   type BreathPatternId,
   type BreathRow,
   type CoachTemplate,
+  type DryExercise,
   type PartKind,
   type ProgramItem,
   type TemplateBlock,
@@ -54,7 +58,7 @@ import {
   type TemplateIssueCode,
   type TemplateType,
 } from '../../lib/coachTemplates/model';
-import type { BlockType, TrainingBlock } from '../../lib/coachTemplates/deps';
+import type { BlockType, LungVolume, TrainingBlock } from '../../lib/coachTemplates/deps';
 import { shownName } from '../../lib/typedName';
 import { HrZonePill } from './HrZone';
 import {
@@ -444,6 +448,51 @@ function BreathSet({
   );
 }
 
+/** A dry set's lung volume, option A of the app repo's
+ *  docs/mockups/coach-lung-volume-options.html (Philipp, 2026-12-19): one
+ *  line of chips per set. Her timer shows it through the rest before each
+ *  hold and her log keeps it per hold; FL, FRC and RV reach every app
+ *  build, a level on Full ("FL 80%") an updated one (older ones read Full). */
+function LungLine({ ex, onChange }: { ex: DryExercise; onChange: (ex: DryExercise) => void }) {
+  const t = useT();
+  const level = lungFillOf(ex.lungVol, ex.lungFillPct);
+  const choices: { v: LungVolume | null; label: string }[] = [
+    { v: null, label: t('none') },
+    { v: 'FL', label: t('Full') },
+    { v: 'FRC', label: 'FRC' },
+    { v: 'RV', label: 'RV' },
+  ];
+  const chip = (on: boolean, label: string, onClick: () => void) => (
+    <button
+      key={label}
+      onClick={onClick}
+      aria-pressed={on}
+      className={`pill px-2 py-0.5 text-xs ${on ? 'pill-on' : ''}`}
+    >
+      {label}
+    </button>
+  );
+  return (
+    // A grid, so the levels line up under the chips whatever the label's length.
+    <div className="grid grid-cols-[auto_1fr] items-center gap-x-2 gap-y-1">
+      <span className="text-xs font-bold" title={t("Lung volume: the athlete's timer shows it before each hold")}>
+        {t('Lungs')}
+      </span>
+      <div className="flex flex-wrap items-center gap-1.5">
+        {choices.map((c) => chip((ex.lungVol ?? null) === c.v, c.label, () => onChange(withLung(ex, c.v))))}
+      </div>
+      {ex.lungVol === 'FL' && (
+        <div className="col-start-2 flex flex-wrap items-center gap-1.5">
+          {chip(level == null, '100%', () => onChange(withLung(ex, 'FL')))}
+          {LUNG_FILLS.map((p) =>
+            chip(level === p, p === 50 ? t('50% (half lungs)') : `${p}%`, () => onChange(withLung(ex, 'FL', p))),
+          )}
+        </div>
+      )}
+    </div>
+  );
+}
+
 /** One block's editor: a whole card for a text or older part, or (`bare`)
  *  only the rounds and rows of one set inside a timer card. */
 function Part({
@@ -529,6 +578,7 @@ function Part({
             max={maxRounds(ex)}
             onChange={(reps) => onChange({ ...block, reps })}
           />
+          <LungLine ex={ex} onChange={setEx} />
           {ex.rows.map((r, i) => {
             const set = (row: TrainingBlock) =>
               setEx({ ...ex, rows: ex.rows.map((y, j) => (j === i ? row : y)) });

@@ -1314,5 +1314,9 @@
   "{name}’s average felt effort": "{name}의 평균 체감 강도",
   "{n} easier than planned": "계획보다 {n} 쉬움",
   "{n} harder than planned": "계획보다 {n} 힘듦",
-  "Every athlete on one timeline: each session as hard as it felt, against what you planned, the past weeks and what is planned next.": "모든 선수를 하나의 타임라인에: 각 세션을 체감 강도로, 계획과 비교해 보여 줍니다. 지난 몇 주와 앞으로의 계획."
+  "Every athlete on one timeline: each session as hard as it felt, against what you planned, the past weeks and what is planned next.": "모든 선수를 하나의 타임라인에: 각 세션을 체감 강도로, 계획과 비교해 보여 줍니다. 지난 몇 주와 앞으로의 계획.",
+  "Lungs": "폐 용적",
+  "Full": "폐 가득",
+  "50% (half lungs)": "50% (반 폐)",
+  "Lung volume: the athlete's timer shows it before each hold": "폐 용적: 선수의 타이머에 숨참기마다 앞서 표시됩니다"
 }

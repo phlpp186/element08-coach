@@ -32,6 +32,7 @@ import {
   isBreathRow,
   isTimerKind,
   liftFields,
+  lungFillOf,
   newId,
   programRestAfter,
   type CoachTemplate,
@@ -102,6 +103,7 @@ export function sessionParts(session: PlannedSession): SessionParts {
   const parts: TemplateBlock[] = [];
   const files = timerFiles(session);
   (files.dry?.content.groups ?? []).forEach((g, i) => {
+    const fill = lungFillOf(g.lungVol, g.lungFillPct);
     parts.push({
       id: `dry-${i}`,
       name: '',
@@ -111,6 +113,7 @@ export function sessionParts(session: PlannedSession): SessionParts {
         rows: g.blocks.map((r) => ({ ...r })),
         holdTarget: null,
         lungVol: g.lungVol ?? null,
+        ...(fill != null ? { lungFillPct: fill } : {}),
       },
     });
   });

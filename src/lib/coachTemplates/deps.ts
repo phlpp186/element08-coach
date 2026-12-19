@@ -42,6 +42,9 @@ export interface TrainingGroup {
   blocks: TrainingBlock[];
   discipline?: string;
   lungVol?: LungVolume | null;
+  /** A partial inhale on full lungs (80 = "FL 80%"), the app's
+   *  TrainingGroup.lungFillPct. Only with lungVol 'FL'. */
+  lungFillPct?: number | null;
 }
 
 /** The fitness player's workout, as far as a template's programme uses it. */

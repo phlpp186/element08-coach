@@ -64,7 +64,7 @@ import {
 } from './e08plan';
 import { calWeeks, weekMonday, withCalWeeks } from './planCalendar';
 import type { Tr } from './coachTemplates/deliver';
-import type { TrainingBlock } from './coachTemplates/deps';
+import type { LungVolume, TrainingBlock } from './coachTemplates/deps';
 import { isCoachExercise } from './coachTemplates/exercises';
 import { AUTO_STEPS, DEFAULT_AUTO_STEP, type ProgramItem, type TemplateBlock } from './coachTemplates/model';
 import { HR_ZONE_COUNT, hrBpmText, type HrTarget } from './coachTemplates/hrTarget';
@@ -436,14 +436,23 @@ const holdRow = (sec: number, rest: number): TrainingBlock[] => [
  *  holds at 50 % of her static, recovery 2:00 down to 0:15; O2 = 8 holds
  *  rising from 50 % to 80 %, recovery 2:00. Null without her static. */
 export function tableParts(dryRun: unknown, staticSec: number | null): TemplateBlock[] | null {
-  const dry = (rows: TrainingBlock[], i: number, reps = 1): TemplateBlock => ({
+  const dry = (
+    rows: TrainingBlock[],
+    i: number,
+    reps = 1,
+    lungVol: LungVolume | null = null,
+  ): TemplateBlock => ({
     id: `dry-${i}`,
     name: '',
     reps,
-    exercise: { kind: 'dry', rows, holdTarget: null, lungVol: null },
+    exercise: { kind: 'dry', rows, holdTarget: null, lungVol },
   });
+  // FRC on the set too: reading a sent table the app keeps only the set's
+  // lung volume, so the row's alone never reached her timer.
   if (dryRun === 'bikeExhale')
-    return [dry([{ type: 'Hold', seconds: 15, lungVol: 'FRC' }, { type: 'Rest', seconds: 45 }], 0, 8)];
+    return [
+      dry([{ type: 'Hold', seconds: 15, lungVol: 'FRC' }, { type: 'Rest', seconds: 45 }], 0, 8, 'FRC'),
+    ];
   if (!staticSec) return null;
   if (dryRun === 'co2') {
     const h = Math.round(staticSec * 0.5);

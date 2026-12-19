@@ -1314,5 +1314,9 @@
   "{name}’s average felt effort": "ความหนักที่ {name} รู้สึกโดยเฉลี่ย",
   "{n} easier than planned": "เบากว่าแผน {n}",
   "{n} harder than planned": "หนักกว่าแผน {n}",
-  "Every athlete on one timeline: each session as hard as it felt, against what you planned, the past weeks and what is planned next.": "นักกีฬาทุกคนบนไทม์ไลน์เดียว: แต่ละเซสชันตามความหนักที่รู้สึก เทียบกับที่คุณวางแผนไว้ สัปดาห์ที่ผ่านมาและสิ่งที่วางแผนไว้ต่อไป"
+  "Every athlete on one timeline: each session as hard as it felt, against what you planned, the past weeks and what is planned next.": "นักกีฬาทุกคนบนไทม์ไลน์เดียว: แต่ละเซสชันตามความหนักที่รู้สึก เทียบกับที่คุณวางแผนไว้ สัปดาห์ที่ผ่านมาและสิ่งที่วางแผนไว้ต่อไป",
+  "Lungs": "ปริมาตรปอด",
+  "Full": "ปอดเต็ม",
+  "50% (half lungs)": "50% (ครึ่งปอด)",
+  "Lung volume: the athlete's timer shows it before each hold": "ปริมาตรปอด: ตัวจับเวลาของนักกีฬาจะแสดงก่อนการกลั้นหายใจแต่ละครั้ง"
 }

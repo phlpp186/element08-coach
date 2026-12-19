@@ -30,6 +30,8 @@ import {
   FITNESS_WORKOUTS,
   isTimerKind,
   liftFields,
+  lungFillOf,
+  lungLabel,
   programRestAfter,
   newId,
   repsText,
@@ -243,7 +245,9 @@ export function blockLine(
             : row;
         })
         .join(' · ');
-      const what = b.reps > 1 ? t('deliver.reps', { n: b.reps, what: `[${rows}]` }) : rows;
+      const reps = b.reps > 1 ? t('deliver.reps', { n: b.reps, what: `[${rows}]` }) : rows;
+      const lung = lungLabel(ex.lungVol, ex.lungFillPct);
+      const what = lung ? t('deliver.lungAt', { what: reps, lung }) : reps;
       body = withNote(what, ex.holdTarget ? relativeNote(rt, false, t, true) : '', t);
       break;
     }
@@ -304,6 +308,7 @@ export function programFileFor(
     if (b.exercise.kind !== 'dry') continue;
     const ex = b.exercise;
     const rt = resolved.find((r) => r.blockId === b.id);
+    const fill = lungFillOf(ex.lungVol, ex.lungFillPct);
     groups.push({
       cycles: b.reps,
       blocks: ex.rows.map((r) =>
@@ -315,6 +320,7 @@ export function programFileFor(
           : { ...r },
       ),
       ...(ex.lungVol ? { lungVol: ex.lungVol } : {}),
+      ...(fill != null ? { lungFillPct: fill } : {}),
     });
   }
   return trainingFile(template, groups, template.trainingMode ?? 'static', author);

@@ -76,6 +76,7 @@ import {
   templateDefinition,
   templateFromDefinition,
   validateTemplate,
+  withLung,
   type CoachTemplate,
 } from '../coachTemplates/model';
 import {
@@ -473,6 +474,37 @@ describe('a dry table and a fitness programme on a builder session', () => {
     expect((wire.coachRun as { program: { type: string } }).program.type).toBe('training_program');
     expect((wire.workout as { id: string; programme: boolean }).id).toBe('plan:sess-1');
     expect(wire.sessionType).toBe('CO₂ table');
+  });
+
+  // Option A of the app repo's docs/mockups/coach-lung-volume-options.html
+  // (Philipp, 2026-12-19): a lung volume per set, FL with a level too.
+  it('each set’s lung volume reaches her phone and her plan text', () => {
+    const frc = newPart('dry');
+    const fl80 = newPart('dry');
+    if (frc.exercise.kind !== 'dry' || fl80.exercise.kind !== 'dry') throw new Error('dry');
+    frc.exercise = withLung(frc.exercise, 'FRC');
+    fl80.exercise = withLung(fl80.exercise, 'FL', 80);
+    const s = { ...bare(), ...withBuilderParts(bare(), [frc, fl80], OPTS) };
+    expect(s.exercises.map((e) => e.description).slice(1)).toEqual([
+      '3 × [Rest 1:30 · Hold 2:00] at FRC',
+      '3 × [Rest 1:30 · Hold 2:00] at FL 80%',
+    ]);
+    const wire = wireOf(builderToDefinition(plan(s), 1, null, NOW));
+    const groups = (wire.coachRun as { program: { content: { groups: Record<string, unknown>[] } } })
+      .program.content.groups;
+    expect(groups.map((g) => [g.lungVol, g.lungFillPct])).toEqual([
+      ['FRC', undefined],
+      ['FL', 80],
+    ]);
+    // Back from the cloud for the next edit, as it was.
+    const back = definitionToBuilder(builderToDefinition(plan(s), 1, null, NOW)).weeks[0].sessions[0];
+    expect(builderParts(back).parts.map((p) => p.exercise)).toMatchObject([
+      { lungVol: 'FRC' },
+      { lungVol: 'FL', lungFillPct: 80 },
+    ]);
+    // Her language, from the app's own strings.
+    const de = { ...bare(), ...withBuilderParts(bare(), [frc], { ...OPTS, t: templateTr('de') }) };
+    expect(de.exercises[1].description).toContain('auf FRC');
   });
 
   // Philipp, 2026-12-10: an evening routine with breathwork.

@@ -464,6 +464,11 @@ describe('table parts', () => {
     expect(holds[7]).toBe(160);
     expect(tableParts('static', 200)).toBeNull();
   });
+
+  it('the bike exhale holds are FRC on the set, where her app reads it', () => {
+    const [b] = tableParts('bikeExhale', null)!;
+    expect(b.exercise).toMatchObject({ kind: 'dry', lungVol: 'FRC' });
+  });
 });
 
 // ── A new athlete: tests on her phone, then "Fill from her tests" ────────────

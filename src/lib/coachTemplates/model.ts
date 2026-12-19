@@ -295,7 +295,14 @@ export type TemplateExercise =
       kind: 'dry';
       rows: TrainingBlock[];
       holdTarget: TemplateTarget | null;
+      /** The lung volume the coach asks for (option A of the app repo's
+       *  docs/mockups/coach-lung-volume-options.html, Philipp 2026-12-19):
+       *  one per set, the set's TrainingGroup.lungVol. */
       lungVol: LungVolume | null;
+      /** A partial inhale on full lungs (80 = about 80 % of a full breath,
+       *  50 = half lungs), the logbook's "FL 80%". Only with lungVol 'FL'
+       *  (lungFillOf); an app that does not know it reads full lungs. */
+      lungFillPct?: number;
     }
   | { kind: 'breath'; rows: TrainingBlock[] }
   | {
@@ -307,6 +314,40 @@ export type TemplateExercise =
     }
   | { kind: 'fitness'; workout: FitnessWorkoutId | null; text: string }
   | { kind: 'text'; text: string };
+
+export type DryExercise = Extract<TemplateExercise, { kind: 'dry' }>;
+
+/** The inhale levels a coach picks below a full breath; 50 is half lungs. */
+export const LUNG_FILLS = [90, 80, 70, 60, 50] as const;
+
+/** The inhale level of a partial inhale, or null: one only exists on full
+ *  lungs, and 100 or more is a full breath. */
+export function lungFillOf(lungVol: unknown, pct: unknown): number | null {
+  if (lungVol !== 'FL' || typeof pct !== 'number' || !Number.isFinite(pct)) return null;
+  const p = Math.round(pct);
+  return p >= 1 && p <= 99 ? p : null;
+}
+
+/** A table set at another lung volume. `pct` is the inhale level on full
+ *  lungs (null = a full breath); any other volume drops it. */
+export function withLung(
+  ex: DryExercise,
+  lungVol: LungVolume | null,
+  pct: number | null = null,
+): DryExercise {
+  const { lungFillPct: _was, ...rest } = ex;
+  void _was;
+  const fill = lungFillOf(lungVol, pct);
+  return { ...rest, lungVol, ...(fill != null ? { lungFillPct: fill } : {}) };
+}
+
+/** The lung volume as the athlete reads it: "FRC", "RV", "FL", "FL 80%".
+ *  The same in every language, like the logbook's. Null for none. */
+export function lungLabel(lungVol: LungVolume | null | undefined, pct?: unknown): string | null {
+  if (!lungVol) return null;
+  const fill = lungFillOf(lungVol, pct);
+  return fill != null ? `FL ${fill}%` : lungVol;
+}
 
 /** The kinds a coach adds in the editor. */
 export type PartKind = 'text' | 'dry' | 'breath' | 'program';
@@ -739,13 +780,18 @@ function parseExercise(v: unknown): TemplateExercise | null {
       if (!target || !POOL_DISCIPLINES.includes(d)) return null;
       return { kind: 'pool', discipline: d, target, rest: parseRest(o.rest) };
     }
-    case 'dry':
+    case 'dry': {
+      const lungVol =
+        o.lungVol === 'FL' || o.lungVol === 'FRC' || o.lungVol === 'RV' ? o.lungVol : null;
+      const fill = lungFillOf(lungVol, o.lungFillPct);
       return {
         kind: 'dry',
         rows: parseRows(o.rows),
         holdTarget: parseTarget(o.holdTarget),
-        lungVol: o.lungVol === 'FL' || o.lungVol === 'FRC' || o.lungVol === 'RV' ? o.lungVol : null,
+        lungVol,
+        ...(fill != null ? { lungFillPct: fill } : {}),
       };
+    }
     case 'breath':
       return { kind: 'breath', rows: parseRows(o.rows).filter(isBreathRow) };
     case 'fitness': {

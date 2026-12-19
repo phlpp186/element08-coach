@@ -1314,5 +1314,9 @@
   "{name}’s average felt effort": "{name} 的平均體感強度",
   "{n} easier than planned": "比計畫輕鬆 {n}",
   "{n} harder than planned": "比計畫吃力 {n}",
-  "Every athlete on one timeline: each session as hard as it felt, against what you planned, the past weeks and what is planned next.": "所有運動員在一條時間線上：每堂課程按體感強度顯示，並與你的計畫對比，包括過去幾週和接下來的安排。"
+  "Every athlete on one timeline: each session as hard as it felt, against what you planned, the past weeks and what is planned next.": "所有運動員在一條時間線上：每堂課程按體感強度顯示，並與你的計畫對比，包括過去幾週和接下來的安排。",
+  "Lungs": "肺容量",
+  "Full": "滿肺",
+  "50% (half lungs)": "50%（半肺）",
+  "Lung volume: the athlete's timer shows it before each hold": "肺容量：運動員的計時器會在每次閉氣前顯示"
 }
