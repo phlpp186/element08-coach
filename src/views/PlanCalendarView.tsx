@@ -89,6 +89,8 @@ import { CalendarGrid } from '../components/calendar/CalendarGrid';
 import { PlanRail, type Placing } from '../components/calendar/PlanRail';
 import { PlanTopBar } from '../components/calendar/PlanTopBar';
 import { SessionPanel } from '../components/calendar/SessionPanel';
+import { SeasonPanel } from '../components/season/SeasonPanel';
+import { planPerson, useSeasonPeople } from '../components/season/people';
 import { WeekMenu } from '../components/calendar/WeekMenu';
 import { Toast, type ToastMsg } from '../components/calendar/Toast';
 import type { DragItem } from '../components/calendar/dnd';
@@ -395,6 +397,16 @@ export function PlanCalendarView({ planId, presetAthleteId }: { planId: string |
   // them (stored under the session ids): say so on a plan that has started.
   const { byCloudPlanId } = useCoachAssignments();
   const onIt = cloudId ? (byCloudPlanId.get(cloudId) ?? []) : [];
+  // The season page: whose it is follows from the plan, or from a pick here.
+  const people = useSeasonPeople();
+  const [seasonOpen, setSeasonOpen] = useState(false);
+  const [seasonPick, setSeasonPick] = useState<string | null | undefined>(undefined);
+  const closeSeason = useCallback(() => setSeasonOpen(false), []);
+  const toggleSeason = () => setSeasonOpen((o) => !o);
+  const seasonPerson =
+    seasonPick === undefined
+      ? planPerson(people, athleteId, onIt.map((a) => a.studentId))
+      : (people.find((x) => x.key === seasonPick) ?? null);
   // The strip's rings: what she reported, when the plan is out with exactly
   // one athlete (several athletes' efforts would mix into one ring).
   const solo = onIt.length === 1 ? onIt[0] : null;
@@ -482,6 +494,8 @@ export function PlanCalendarView({ planId, presetAthleteId }: { planId: string |
           navigate(`/plan/${id}?classic=1`);
         }}
         ensurePublished={ensurePublished}
+        seasonOpen={seasonOpen}
+        onSeason={toggleSeason}
       />
 
       <FillFromTests
@@ -548,6 +562,7 @@ export function PlanCalendarView({ planId, presetAthleteId }: { planId: string |
               onWeek={(w, patch) => mutateRows((r) => updateWeek(r, w, patch))}
               onPhase={onPhase}
               onAddWeeks={(n) => mutateRows((r) => addWeeks(r, n))}
+              onSeason={toggleSeason}
             />
           </div>
         </div>
@@ -596,6 +611,15 @@ export function PlanCalendarView({ planId, presetAthleteId }: { planId: string |
 
       {menu && (
         <WeekMenu anchor={menu.anchor} onClose={() => setMenu(null)} actions={weekActions(menu.week)} />
+      )}
+      {seasonOpen && (
+        <SeasonPanel
+          people={people}
+          person={seasonPerson}
+          onPerson={setSeasonPick}
+          monday={open >= 0 ? weekMonday(plan, open) : null}
+          onClose={closeSeason}
+        />
       )}
       {library.dialogs}
       <Toast msg={toast} onClose={closeToast} />

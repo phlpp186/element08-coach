@@ -63,6 +63,9 @@ export interface GridProps {
   onWeek: (week: number, patch: Partial<BuilderWeek>) => void;
   onPhase: (week: number, type: MesoType | null) => void;
   onAddWeeks: (n: number) => void;
+  /** The athlete's season page, from the open week (the top bar is out of
+   *  sight in a long plan). */
+  onSeason: () => void;
 }
 
 interface Over {
@@ -316,6 +319,9 @@ function OpenWeek(p: RowProps) {
         <span className="text-textDim">
           {fill(t('{from} to {to}'), { from: fmt(mon), to: fmt(addDays(mon, 6)) })}
         </span>
+        <button onClick={p.onSeason} className="pill justify-center px-2 py-0.5 text-[11px]">
+          {t('Season page')}
+        </button>
         <label className="text-[10px] font-bold uppercase tracking-wide text-textDim">
           {t('Phase from here')}
           <select

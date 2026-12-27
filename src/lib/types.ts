@@ -5,6 +5,7 @@
  * `.e08plan` a coach hands an athlete is built separately in src/lib/e08plan.ts.
  */
 import type { BuilderPlan } from './e08plan';
+import type { Season } from './season';
 
 /** One personal-best entry for a discipline. `value` is metres (depth/distance)
  *  or seconds (static); see src/lib/disciplines.ts. PBs accumulate over time so
@@ -82,6 +83,8 @@ export interface Athlete {
   goals: GoalEntry[];
   competitions: Competition[];
   progress: ProgressNote[];
+  /** Season pages, by start (lib/season). */
+  seasons?: Season[];
   createdAt: string;
   /** Cloud student id (profiles.id) once this entry is linked to an athlete
    *  connected on the app. Linked, it is the coach's one record for that
@@ -106,6 +109,7 @@ export interface CoachNote {
   notes?: string;
   intake?: Intake;
   competitions: Competition[];
+  seasons?: Season[];
 }
 
 /** A plan saved into the portal (so drafts survive a refresh and can be attached

@@ -3,6 +3,7 @@
  * profile, intro questionnaire, notes) to the same person connected on the
  * app. Pure helpers; the store and the invite check use them.
  */
+import { mergeSeasons } from './season';
 import type { Athlete, CoachNote, Intake } from './types';
 
 /** invites.expires_at defaults to now() + 14 days (migration 0001). */
@@ -36,6 +37,7 @@ export function mergeNoteIntoAthlete(a: Athlete, n: CoachNote | undefined): Part
     if (v !== undefined) intake[k] = v;
   }
   const comps = a.competitions ?? [];
+  const seasons = mergeSeasons(a.seasons, n.seasons);
   return {
     contact: a.contact?.trim() ? a.contact : n.contact,
     location: a.location?.trim() ? a.location : n.location,
@@ -43,6 +45,7 @@ export function mergeNoteIntoAthlete(a: Athlete, n: CoachNote | undefined): Part
     coachingTo: a.coachingTo || n.coachingTo,
     notes: joinText(a.notes, n.notes),
     ...(a.intake || n.intake ? { intake } : {}),
+    ...(seasons ? { seasons } : {}),
     competitions: [...comps, ...(n.competitions ?? []).filter((c) => !comps.some((x) => x.id === c.id))],
   };
 }

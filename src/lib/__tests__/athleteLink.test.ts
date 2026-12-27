@@ -28,6 +28,12 @@ describe('mergeNoteIntoAthlete', () => {
     expect(m.competitions?.map((x) => x.id)).toEqual(['c1', 'c2']);
   });
 
+  it('keeps the season pages of both', () => {
+    const season = (id: string) => ({ id, title: '', start: '2026-11-09', goals: [], events: [], kinds: [], phases: [], blocks: [], marks: {} });
+    const m = mergeNoteIntoAthlete(base({ seasons: [season('a')] }), note({ seasons: [season('b')] }));
+    expect(m.seasons?.map((s) => s.id)).toEqual(['a', 'b']);
+  });
+
   it('changes nothing without a note', () => {
     expect(mergeNoteIntoAthlete(base(), undefined)).toEqual({});
   });

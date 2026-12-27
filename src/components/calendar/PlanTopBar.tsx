@@ -75,6 +75,8 @@ export function PlanTopBar(props: {
    *  train on: their reports are stored under the session ids and move too. */
   startMove: { names: string[]; weeks: number; was: string } | null;
   onKeepStart: () => void;
+  seasonOpen: boolean;
+  onSeason: () => void;
 }) {
   const t = useT();
   const { plan } = props;
@@ -235,6 +237,15 @@ export function PlanTopBar(props: {
           </div>
         )}
       </div>
+
+      <button
+        onClick={props.onSeason}
+        aria-pressed={props.seasonOpen}
+        title={t('A look at the athlete’s season: what this week is for')}
+        className={`pill px-3 py-0.5 text-xs ${props.seasonOpen ? 'pill-on' : ''}`}
+      >
+        {t('Season page')}
+      </button>
 
       <div ref={details.ref} className="relative">
         <button onClick={() => details.setOpen(!details.open)} className="pill px-3 py-0.5 text-xs">

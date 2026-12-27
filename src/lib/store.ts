@@ -91,6 +91,11 @@ export function useCoachNote(studentId: string): CoachNote {
   return list.find((n) => n.studentId === studentId) ?? EMPTY_NOTE(studentId);
 }
 
+/** Every note on a connected athlete (the season page looks through them). */
+export function useCoachNotes(): CoachNote[] {
+  return useSyncExternalStore(coachNotes.subscribe, coachNotes.get, coachNotes.get);
+}
+
 export function updateCoachNote(studentId: string, patch: Partial<CoachNote>): void {
   const list = coachNotes.get();
   coachNotes.set(
