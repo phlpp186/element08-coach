@@ -61,6 +61,8 @@ export interface Season {
   /** Weeks (1-based) that differ from their phase. `load` replaces only the
    *  kinds it names. */
   marks: Record<number, { tag?: SeasonTag; load?: SeasonLoad }>;
+  /** "How we work": lines for the athlete, on the PDF only. */
+  rules?: string[];
 }
 
 export interface SeasonWeek {
@@ -111,6 +113,14 @@ export function seasonWeeks(s: Season): SeasonWeek[] {
 export function seasonWeekOf(s: Season, date: string): number | null {
   const n = Math.floor(daysBetween(s.start, date) / 7) + 1;
   return n >= 1 && n <= seasonLength(s) ? n : null;
+}
+
+/** The week the plan maker shows: the open week's, if the season has it. With
+ *  no week open it is today's, or the nearest: a season that starts next
+ *  Monday opens on its first week. */
+export function seasonWeekToShow(s: Season, openMonday: string | null, today: string): number | null {
+  if (openMonday) return seasonWeekOf(s, openMonday);
+  return seasonWeekOf(s, today) ?? (today < s.start ? 1 : seasonLength(s));
 }
 
 /** The season to show for a date: the one running then, else the next one,
@@ -239,5 +249,6 @@ export function parseSeason(text: string, newId: () => string): Season | null {
     phases,
     blocks,
     marks,
+    ...(strs(s.rules).length ? { rules: strs(s.rules) } : {}),
   };
 }

@@ -8,6 +8,7 @@ import {
   seasonFile,
   seasonFor,
   seasonWeekOf,
+  seasonWeekToShow,
   seasonWeeks,
   type Season,
 } from '../season';
@@ -57,6 +58,13 @@ describe('season weeks', () => {
     expect(seasonWeekOf(s, '2026-11-16')).toBe(2);
     expect(seasonWeekOf(s, seasonEnd(s))).toBe(6);
     expect(seasonWeekOf(s, '2026-12-21')).toBeNull();
+  });
+  it('shows the open week, and with none open the one nearest today', () => {
+    expect(seasonWeekToShow(s, '2026-11-16', '2026-11-09')).toBe(2);
+    expect(seasonWeekToShow(s, '2026-11-02', '2026-11-09')).toBeNull();
+    expect(seasonWeekToShow(s, null, '2026-11-08')).toBe(1);
+    expect(seasonWeekToShow(s, null, '2026-11-16')).toBe(2);
+    expect(seasonWeekToShow(s, null, '2027-01-10')).toBe(6);
   });
 });
 

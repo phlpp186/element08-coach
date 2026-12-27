@@ -19,6 +19,7 @@ import {
   seasonFile,
   seasonFor,
   seasonWeekOf,
+  seasonWeekToShow,
   seasonWeeks,
   type SeasonSide,
   type SeasonTag,
@@ -71,7 +72,7 @@ export function SeasonPanel({
 
   const season = seasonFor(person?.seasons, date);
   const weeks = season ? seasonWeeks(season) : [];
-  const own = season ? seasonWeekOf(season, date) : null;
+  const own = season ? seasonWeekToShow(season, monday, today) : null;
   const shown = weeks.find((w) => w.n === (pick ?? own)) ?? null;
 
   const load = async (f: File | undefined) => {
@@ -160,6 +161,10 @@ export function SeasonPanel({
       {person && !season && (
         <p className="mt-3 text-[13px]">
           {fill(t('No season page for {name} yet.'), { name: person.name || t('Unnamed athlete') })}
+          <a href={`#/season/${person.key}?new=1`} target="_blank" rel="noreferrer" className="mt-2 block w-fit rounded-lg bg-[#0f3a47] px-4 py-1.5 font-extrabold text-white">
+            {t('Make a season page')}
+          </a>
+          <span className="mt-1 block text-xs text-[#557b85]">{t('Opens in a new tab, this plan stays as it is.')}</span>
         </p>
       )}
 
@@ -229,6 +234,15 @@ export function SeasonPanel({
           </button>
           {season && (
             <>
+              <a
+                href={`#/season/${person.key}?id=${encodeURIComponent(season.id)}`}
+                target="_blank"
+                rel="noreferrer"
+                title={t('Opens in a new tab, this plan stays as it is.')}
+                className={quiet}
+              >
+                {t('Edit')}
+              </a>
               <button onClick={save} className={quiet}>
                 {t('Save as file')}
               </button>

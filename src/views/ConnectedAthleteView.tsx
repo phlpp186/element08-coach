@@ -26,6 +26,7 @@ import {
   type AthletePB,
   type AthleteGoal,
 } from '../lib/supabase/athleteProfileCloud';
+import { SeasonSection } from '../components/season/SeasonSection';
 import { CoachNotesEditor } from '../components/CoachNotesEditor';
 import { CycleCard } from '../components/CycleCard';
 import { WeekPlanner } from '../components/week/WeekPlanner';
@@ -301,6 +302,8 @@ export function ConnectedAthleteView({ studentId }: { studentId: string }) {
               <CoachNotesEditor value={note} onPatch={(p) => updateCoachNote(studentId, p)} />
             )}
           </section>
+
+          <SeasonSection personKey={linked ? `a:${linked.id}` : `s:${studentId}`} seasons={linked ? linked.seasons : note.seasons} />
 
           <section className="space-y-3">
             <h3 className="font-heading tracking-wide text-text">{t('Intro questionnaire')}</h3>

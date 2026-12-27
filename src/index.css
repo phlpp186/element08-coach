@@ -413,3 +413,86 @@ h3 {
   }
 }
 
+
+/* The season page: always light paper, like the handout an athlete gets. */
+.season-paper {
+  background: #f7fdff;
+  color: #0f3a47;
+  color-scheme: light;
+  border-radius: 12px;
+}
+.season-name {
+  font-family: Nunito, system-ui, sans-serif;
+  font-weight: 900;
+  line-height: 1.1;
+  color: #0f3a47;
+}
+.season-text {
+  background: transparent;
+  border: 0;
+  border-bottom: 1.5px dashed #b9dbe3;
+  color: inherit;
+  font: inherit;
+  padding: 1px 2px;
+  resize: none;
+  overflow: hidden;
+  display: block;
+}
+.season-text:hover {
+  border-bottom-color: #557b85;
+}
+.season-text:focus {
+  outline: 2px solid #3bafc6;
+  outline-offset: 1px;
+  border-radius: 3px;
+}
+.season-text::placeholder {
+  color: #86a4ac;
+}
+.season-step {
+  background: rgb(var(--c-surface));
+  border: 1px solid rgb(var(--c-border));
+}
+.season-paper .season-step {
+  background: #fff;
+  border-color: #b9dbe3;
+  color: #0f3a47;
+}
+.season-paper .season-pick {
+  background: #fff;
+  border: 1px solid #b9dbe3;
+  border-radius: 6px;
+  color: #0f3a47;
+  padding: 2px 6px;
+  font-size: 13px;
+  font-weight: 700;
+}
+
+/* The athlete's PDF: only the sheet prints, on one A4 page. */
+.season-print {
+  display: none;
+}
+@page {
+  size: A4;
+  margin: 10mm;
+}
+@media print {
+  body.printing-season > *:not(.season-print) {
+    display: none !important;
+  }
+  html:has(body.printing-season),
+  body.printing-season {
+    background: #fff !important;
+    color-scheme: light;
+    min-height: 0 !important;
+  }
+  body.printing-season::before,
+  body.printing-season::after {
+    display: none !important;
+  }
+  body.printing-season > .season-print {
+    display: block;
+    print-color-adjust: exact;
+    -webkit-print-color-adjust: exact;
+  }
+}

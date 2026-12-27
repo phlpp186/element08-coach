@@ -21,6 +21,7 @@ import {
 import { Sparkline } from '../components/Sparkline';
 import { CoachNotesEditor } from '../components/CoachNotesEditor';
 import { IntakeEditor } from '../components/IntakeEditor';
+import { SeasonSection } from '../components/season/SeasonSection';
 import { AppConnectionCard } from '../components/AppConnectionCard';
 import { deleteFromLibrary } from '../lib/supabase/planLibrary';
 import { navigate } from '../hooks/useHashRoute';
@@ -86,6 +87,8 @@ export function AthleteDetailView({ athleteId }: { athleteId: string }) {
       <PBSection athlete={athlete} patch={patch} />
       <GoalSection athlete={athlete} patch={patch} />
       <ProgressSection athlete={athlete} patch={patch} />
+
+      <SeasonSection personKey={`a:${athlete.id}`} seasons={athlete.seasons} />
 
       {/* Plans */}
       <section className="space-y-3">

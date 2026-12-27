@@ -12,6 +12,7 @@ import { PlansView } from './views/PlansView';
 import { TemplateEditorView } from './views/TemplateEditorView';
 import { ExercisesView } from './views/ExercisesView';
 import { BillingView } from './views/BillingView';
+import { SeasonMakerView } from './views/SeasonMakerView';
 import { SessionFileView } from './views/SessionFileView';
 import { BlockCreateView } from './views/BlockCreateView';
 import { BlockEditorView } from './views/BlockEditorView';
@@ -43,7 +44,7 @@ export function App() {
   useTemplateMigration(!!session && isCoach);
   useInviteLinking(!!session && isCoach);
   // The block editor belongs to the Library.
-  const top = route.segments[0] === 'block' ? 'plan' : (route.segments[0] ?? 'athletes');
+  const top = route.segments[0] === 'block' ? 'plan' : route.segments[0] === 'season' ? 'athletes' : (route.segments[0] ?? 'athletes');
   const t = useT();
 
   return (
@@ -111,6 +112,12 @@ function Outlet() {
 
   if (top === 'session-file') {
     return <SessionFileView />;
+  }
+
+  // /season/a:ID or /season/s:STUDENT → an athlete's season page
+  if (top === 'season' && second) {
+    const key = decodeURIComponent(second);
+    return <SeasonMakerView key={key} personKey={key} />;
   }
 
   if (top === 'block') {
